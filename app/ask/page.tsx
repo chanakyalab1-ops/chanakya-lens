@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Ask the Lens | Chanakya Lens', robot
 
 export default async function AskPage() {
   const user = await getSessionUser();
-  if (!user) redirect('/account/login');
+  if (!user) redirect('/membership');
   const access = await paidAccess(user);
   if (access === 'hidden') notFound();
   return (

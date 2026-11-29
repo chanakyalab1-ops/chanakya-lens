@@ -34,7 +34,7 @@ export default function FirstVisitStrip() {
     <div className="border-b" style={{ borderColor: 'var(--border)', background: 'var(--ink-card)' }}>
       <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center gap-3 text-[0.82rem]">
         <p className="flex-1" style={{ color: 'var(--text-body)' }}>
-          <strong>New here?</strong> Every story shows what happened, Chanakya&apos;s Move, how it could affect you, and who is covering it.{' '}
+          <strong>New here?</strong> <span className="hidden sm:inline">Every story shows what happened, Chanakya&apos;s Move, how it could affect you, and who is covering it.{' '}</span>
           <Link href="/start-here" className="underline whitespace-nowrap" style={{ color: 'var(--brand-soft)' }}>
             Start here →
           </Link>

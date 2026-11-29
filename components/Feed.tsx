@@ -121,6 +121,57 @@ function AnalystTeaser({ items }: { items?: AnalysisItem[] }) {
     </div>
   );
 }
+const EXPLORE: { href: string; label: string }[] = [
+  { href: "/off-lens", label: "Off-Lens" },
+  { href: "/lens", label: "The Lens" },
+  { href: "/analyst-desk", label: "Analyst Desk" },
+  { href: "/regions", label: "Regions" },
+  { href: "/digest", label: "Daily digest" },
+  { href: "/membership", label: "Lens+" },
+];
+
+// Phones only: one row of the site's main features, so they are visible without scrolling the whole feed.
+function ExploreStrip() {
+  return (
+    <nav aria-label="Explore" className="lg:hidden max-w-7xl mx-auto px-4 pt-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <span className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-widest" style={{ color: "var(--brand-soft)" }}>Explore</span>
+      {EXPLORE.map((e) => (
+        <Link
+          key={e.href}
+          prefetch={false}
+          href={e.href}
+          className="shrink-0 font-mono text-[0.6875rem] whitespace-nowrap rounded-full border px-3 py-1.5"
+          style={{ color: "var(--text-body)", borderColor: e.label === "Lens+" ? "#0E7080" : "var(--border)" }}
+        >
+          {e.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+// Phones only: Off-Lens and The Analyst Desk as two swipeable cards right under the first stories.
+function FeatureCards({ analysis }: { analysis?: AnalysisItem[] }) {
+  const first = analysis?.[0];
+  const card = "snap-start shrink-0 w-[82%] rounded-sm border p-4 flex flex-col";
+  return (
+    <div className="lg:hidden mt-4 flex gap-3 overflow-x-auto snap-x scroll-pl-4 no-scrollbar -mx-4 px-4">
+      <Link href="/off-lens" className={card} style={{ borderColor: "var(--brand-soft)", background: "var(--surface-strong)" }}>
+        <Image src="/offlens-logo.svg" alt="Off-Lens" width={492} height={90} unoptimized className="logo-for-light h-auto w-full max-w-[170px] mb-2" />
+        <Image src="/offlens-logo-dark.svg" alt="Off-Lens" width={492} height={90} unoptimized className="logo-for-dark h-auto w-full max-w-[170px] mb-2" />
+        <span className="text-[0.84rem] leading-snug" style={{ color: "var(--text-body)" }}>Who is covering a story, from where, and who is not.</span>
+        <span className="mt-3 font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--text-on-ink-dim)" }}>See Off-Lens →</span>
+      </Link>
+      <Link href={first ? `/analyst-desk/${first.slug}` : "/analyst-desk"} className={card} style={{ borderColor: "var(--border)", background: "var(--ink-card)" }}>
+        <Image src="/analyst-desk-logo.png" alt="The Analyst Desk" width={1067} height={202} unoptimized className="logo-for-light h-auto w-full max-w-[170px] mb-2" />
+        <Image src="/analyst-desk-logo-dark.png" alt="The Analyst Desk" width={1067} height={202} unoptimized className="logo-for-dark h-auto w-full max-w-[170px] mb-2" />
+        <span className="text-[0.84rem] leading-snug" style={{ color: "var(--text-body)" }}>{first ? first.title : "Longer analysis from our analysts."}</span>
+        <span className="mt-3 font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--text-on-ink-dim)" }}>{first ? `${first.authorName} · read →` : "Read →"}</span>
+      </Link>
+    </div>
+  );
+}
+
 function OffLensBadge() {
   return (
     <Pill dot color="var(--brand-soft)" borderColor="rgba(95,168,181,0.5)" background="rgba(95,168,181,0.08)">
@@ -753,6 +804,7 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
       {trending && trending.length > 0 && (
         <TrendingRow topics={trending} />
       )}
+      {showRails && <ExploreStrip />}
       {treated.length > 0 && (
         <div className="hidden md:block max-w-7xl mx-auto px-4 pt-3">
           <ImpactLegend />
@@ -772,6 +824,7 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
           )}
 
           {showRails && <LensBand weekly={lensWeek} />}
+          {showRails && <FeatureCards analysis={analysis} />}
 
           {showRails && restByCategory ? (
             <div className="mt-4">
@@ -858,10 +911,7 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
             </Link>
           </div>
 
-          <div className="mt-6 lg:hidden">
-            <OffLensTeaser stories={stories} />
-            <AnalystTeaser items={analysis} />
-          </div>
+
         </div>
         <aside className="hidden lg:block mt-3">
           <OffLensTeaser stories={stories} />

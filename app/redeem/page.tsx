@@ -12,6 +12,8 @@ export const metadata: Metadata = { title: 'Redeem a Lens+ gift | Chanakya Lens'
 export default async function RedeemPage() {
   const user = await getSessionUser();
   if (!membershipVisibleTo(user?.email)) notFound();
+  // Hidden until membership opens; signed-out visitors then go to sign in.
+  if (!user && !membershipVisibleTo(undefined)) notFound();
   if (!user) redirect('/account/login');
   return (
     <>
