@@ -25,7 +25,7 @@ const SUGGESTED = ([
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
   const user = await getSessionUser();
-  if (!user) redirect('/account/login');
+  if (!user) redirect('/membership');
   const access = await paidAccess(user);
   if (access === 'hidden') notFound();
 

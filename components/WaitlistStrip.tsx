@@ -20,7 +20,7 @@ export default function WaitlistStrip() {
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-[0.82rem]" style={{ background: '#0E7080', color: '#fff' }}>
       <span>
-        <b>Lens+ is coming.</b> New tools for readers who want to go further.{' '}
+        <b>Lens+ is coming.</b> <span className="hidden sm:inline">New tools for readers who want to go further.</span>{' '}
         <Link href="/membership" className="underline font-semibold">Join the waitlist</Link>
       </span>
       <button

@@ -33,7 +33,7 @@ const TOOLS: Tool[] = [
 
 export default async function ToolsPage() {
   const user = await getSessionUser();
-  if (!user) redirect('/account/login');
+  if (!user) redirect('/membership');
   if (!membershipVisibleTo(user.email)) notFound();
 
   const access = await paidAccess(user);
