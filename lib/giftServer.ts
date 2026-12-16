@@ -20,23 +20,28 @@ async function buyerEmail(customerId: string | null | undefined): Promise<string
   }
 }
 
-// Called from the Paddle webhook when a gift payment completes: makes the code once
-// per payment (Paddle can resend events) and emails it to the buyer.
-export async function createGiftFromTransaction(txn: PaddleTransaction): Promise<void> {
+// Makes the gift code once per payment (providers can resend events) and emails it
+// to the buyer. `ref` is the payment's unique reference.
+export async function createGiftForPayment(ref: string, typedEmail: string | undefined, fallbackEmail: () => Promise<string>): Promise<void> {
   const db = supabaseServer();
-  const { data: existing } = await db.from("gift_codes").select("code").eq("paddle_transaction_id", txn.id).maybeSingle();
+  const { data: existing } = await db.from("gift_codes").select("code").eq("paddle_transaction_id", ref).maybeSingle();
   if (existing) return;
 
   const code = generateGiftCode();
-  // The address typed on our gift page rides along with the payment; Paddle's customer record is the backup.
-  const email = cleanEmail(txn.custom_data?.email) ?? (await buyerEmail(txn.customer_id));
-  const { error } = await db.from("gift_codes").insert({ code, paddle_transaction_id: txn.id, buyer_email: email, months: GIFT_MONTHS });
+  // The address typed on our gift page rides along with the payment; the provider's record is the backup.
+  const email = cleanEmail(typedEmail) ?? (await fallbackEmail());
+  const { error } = await db.from("gift_codes").insert({ code, paddle_transaction_id: ref, buyer_email: email, months: GIFT_MONTHS });
   if (error) throw new Error(`Could not save gift code: ${error.message}`);
 
   const provider = brevoConfigured() ? "brevo" : resendConfigured() ? "resend" : null;
   const sent = email && provider ? await sendEmail({ to: email, subject: "Your Lens+ gift code", html: giftEmailHtml(code) }, provider).catch(() => ({ ok: false })) : { ok: false };
   // If the email could not go out, tell the owner so the buyer is never left without their code.
-  if (!sent.ok) await sendAlert("gift-code", `A gift was paid for (${txn.id}) but the code email did not send to "${email || "unknown"}". Code: ${code}`);
+  if (!sent.ok) await sendAlert("gift-code", `A gift was paid for (${ref}) but the code email did not send to "${email || "unknown"}". Code: ${code}`);
+}
+
+// Called from the Paddle webhook when a gift payment completes.
+export function createGiftFromTransaction(txn: PaddleTransaction): Promise<void> {
+  return createGiftForPayment(txn.id, txn.custom_data?.email, () => buyerEmail(txn.customer_id));
 }
 
 export type RedeemResult = { ok: true; endsAt: string } | { ok: false; error: string };

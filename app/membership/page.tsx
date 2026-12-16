@@ -3,7 +3,8 @@ import Link from "next/link";
 import NavDrawer from "@/components/NavDrawer";
 import { ManageButton } from "@/components/MembershipButtons";
 import PlanPicker from "@/components/PlanPicker";
-import { isSandboxToken, paddleConfigured } from "@/lib/paddle";
+import { isSandboxToken } from "@/lib/paddle";
+import { memberProvider, paymentProvider, paymentsConfigured } from "@/lib/payments";
 import { getMembership, isActiveMember } from "@/lib/membership";
 import { getSessionUser } from "@/lib/supabase-user";
 import { pageMeta } from "@/lib/seo";
@@ -22,25 +23,32 @@ export const metadata: Metadata = {
   ),
 };
 
-const FAQ: { q: string; a: string }[] = [
+const faq = (provider: "paddle" | "razorpay"): { q: string; a: string }[] => [
   { q: "What do I get today?", a: "Everything on this page is live the day you join: an unlimited Watchlist, a digest built from it, Ask the Lens, the Reading Map, Compare, single-story alerts and more. New tools are announced on the What's new page." },
-  { q: "Can I cancel?", a: "Yes, any time. Open your account and choose Manage billing. You keep your membership until the end of the period you have paid for. Refund requests are handled under Paddle's refund policy; see our refund page at chanakyalens.com/refund." },
-  { q: "Who handles the payment?", a: "Paddle, our payment partner. It processes your card, collects any sales tax, and sends your receipt. We never see your card details." },
+  provider === "razorpay"
+    ? { q: "Can I cancel?", a: "Yes, any time. Open your account and choose Cancel subscription. You keep your membership until the end of the period you have paid for. Refund requests are described on our refund page at chanakyalens.com/refund." }
+    : { q: "Can I cancel?", a: "Yes, any time. Open your account and choose Manage billing. You keep your membership until the end of the period you have paid for. Refund requests are handled under Paddle's refund policy; see our refund page at chanakyalens.com/refund." },
+  provider === "razorpay"
+    ? { q: "Who handles the payment?", a: "Razorpay, our payment partner. It processes your card and sends your receipt. We never see your card details." }
+    : { q: "Who handles the payment?", a: "Paddle, our payment partner. It processes your card, collects any sales tax, and sends your receipt. We never see your card details." },
   { q: "Will every story stay free?", a: "Yes. Lens+ members back the work and get extra tools. Reading the news is never locked." },
 ];
 
 export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ canceled?: string }> }) {
   const { canceled } = await searchParams;
-  const open = paddleConfigured();
+  const provider = paymentProvider();
+  const open = paymentsConfigured();
   const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? "";
-  const priceId = process.env.NEXT_PUBLIC_PADDLE_PRICE_ID ?? "";
+  const priceId = provider === "razorpay" ? "monthly" : (process.env.NEXT_PUBLIC_PADDLE_PRICE_ID ?? "");
   const user = await getSessionUser();
   // Hidden from everyone but the owner until MEMBERSHIP_PUBLIC=true.
   if (!membershipVisibleTo(user?.email)) return <WaitlistPage perks={PERKS} compare={COMPARE} />;
   const membership = user ? await getMembership(user.id) : null;
   const member = isActiveMember(membership);
   const price = process.env.MEMBERSHIP_PRICE_LABEL;
-  const yearlyPriceId = process.env.NEXT_PUBLIC_PADDLE_PRICE_ID_YEARLY;
+  const yearlyPriceId = provider === "razorpay"
+    ? (process.env.RAZORPAY_PLAN_ID_YEARLY ? "yearly" : undefined)
+    : process.env.NEXT_PUBLIC_PADDLE_PRICE_ID_YEARLY;
   const yearlyLabel = process.env.MEMBERSHIP_PRICE_LABEL_YEARLY;
   const renews = membership?.currentPeriodEnd
     ? new Date(membership.currentPeriodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
@@ -74,7 +82,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
                   {membership?.cancelAtPeriodEnd ? "Ends" : "Renews"} {renews}
                 </p>
               )}
-              <div className="flex justify-center"><ManageButton /></div>
+              <div className="flex justify-center"><ManageButton provider={memberProvider(membership?.providerCustomerId ?? "") === "razorpay" ? "razorpay" : "paddle"} /></div>
             </div>
           ) : (
             <div>
@@ -82,12 +90,13 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
               <PlanPicker
                 token={token}
                 sandbox={isSandboxToken(token)}
+                provider={provider}
                 user={user?.email ? { email: user.email, id: user.id } : null}
                 monthly={{ priceId, label: price ?? "Monthly" }}
                 yearly={yearlyPriceId ? { priceId: yearlyPriceId, label: yearlyLabel ?? "Yearly" } : null}
               />
               <p className="text-center text-[0.78rem] mt-3" style={{ color: "var(--text-on-ink-dim)" }}>
-                Secure checkout by Paddle · Cancel any time · Taxes handled for you
+                {provider === "razorpay" ? "Secure checkout by Razorpay · Cancel any time" : "Secure checkout by Paddle · Cancel any time · Taxes handled for you"}
               </p>
             </div>
           )}
@@ -129,7 +138,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         <section className="mb-10">
           <h2 className="font-display font-bold uppercase tracking-wide text-xl mb-4 text-center" style={{ color: "var(--brand-soft)" }}>Questions</h2>
           <div className="space-y-2">
-            {FAQ.map((f) => (
+            {faq(provider).map((f) => (
               <details key={f.q} className="group border rounded-sm p-4" style={{ borderColor: "var(--border)", background: "var(--ink-card)" }}>
                 <summary className="font-display font-bold text-lg leading-tight list-none flex items-center justify-between gap-3">
                   {f.q}

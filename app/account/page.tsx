@@ -8,7 +8,7 @@ import { Icon } from '@/components/Icon';
 import { paidAccess } from '@/lib/entitlements';
 import { ReadingSize } from '@/components/ReadingSize';
 import { ManageButton } from '@/components/MembershipButtons';
-import { paddleConfigured } from '@/lib/paddle';
+import { memberProvider, paymentsConfigured } from '@/lib/payments';
 import { membershipVisibleTo } from '@/lib/memberAccess';
 import { getMembership, isActiveMember } from '@/lib/membership';
 import { getUserInterests } from '@/lib/userInterests';
@@ -53,7 +53,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     tools ? getShelf(user.id) : Promise.resolve([]),
   ]);
   const member = isActiveMember(membership);
-  const showMembership = tools && (member || paddleConfigured() || justJoined);
+  const showMembership = tools && (member || paymentsConfigured() || justJoined);
   const initial = (user.email ?? '?').charAt(0).toUpperCase();
   const renewal = membership?.currentPeriodEnd
     ? new Date(membership.currentPeriodEnd).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -102,7 +102,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                   <p className="text-sm opacity-90">This is a gift, so there is no billing to manage. It simply ends on that date. <Link href="/gift" className="underline">Gift Lens+ to someone</Link></p>
                 ) : (
                   <div className="[&_button]:!text-white [&_button]:!border-white/70 [&_button]:!bg-white/10">
-                    <ManageButton />
+                    <ManageButton provider={memberProvider(membership.providerCustomerId) === 'razorpay' ? 'razorpay' : 'paddle'} />
                   </div>
                 )}
               </div>

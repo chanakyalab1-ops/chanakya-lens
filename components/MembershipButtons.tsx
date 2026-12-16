@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Script from 'next/script';
 import { useRouter } from 'next/navigation';
+import { RazorpayCancel } from './RazorpayButtons';
 
 type PaddleJs = {
   Environment: { set: (env: 'sandbox') => void };
@@ -67,7 +68,12 @@ export function SubscribeButton({
   );
 }
 
-export function ManageButton() {
+export function ManageButton({ provider = 'paddle' }: { provider?: 'paddle' | 'razorpay' }) {
+  if (provider === 'razorpay') return <RazorpayCancel />;
+  return <PaddleManage />;
+}
+
+function PaddleManage() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

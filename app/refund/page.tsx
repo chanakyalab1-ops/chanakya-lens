@@ -3,6 +3,7 @@ import { pageMeta } from "@/lib/seo";
 import NavDrawer from "@/components/NavDrawer";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { paymentProvider } from "@/lib/payments";
 
 const body = { color: "var(--text-body)" };
 const heading = { color: "var(--brand-soft)" };
@@ -32,6 +33,7 @@ const Mail = () => <a href="mailto:chanakya.lab1@gmail.com" className="underline
 export const metadata: Metadata = pageMeta("/refund", "Refund and cancellation policy | Chanakya Lens", "How to cancel Chanakya Lens+, and when you can get a refund.");
 
 export default function RefundPage() {
+  const rz = paymentProvider() === "razorpay";
   return (
     <>
       <NavDrawer />
@@ -48,7 +50,7 @@ export default function RefundPage() {
             <List
               items={[
                 "Cancel Lens+ any time. You keep your tools until the end of the period you have paid for.",
-                "Refunds are handled under Paddle's refund policy, and your local consumer rights always apply.",
+                rz ? "Email us to ask for a refund. We look at each request, and your local consumer rights always apply." : "Refunds are handled under Paddle's refund policy, and your local consumer rights always apply.",
                 "Reading the news on Chanakya Lens is free and stays free.",
               ]}
             />
@@ -56,16 +58,16 @@ export default function RefundPage() {
 
           <Section title="Cancelling">
             <P>
-              Open <Link href="/account" className="underline" style={heading}>your account</Link> and choose Manage billing, then cancel. Your membership keeps working until the end of the period you have already paid for, and you will not be charged again. Cancelling does not delete your account, your Watchlist or your saved stories.
+              Open <Link href="/account" className="underline" style={heading}>your account</Link> and choose {rz ? "Cancel subscription" : "Manage billing, then cancel"}. Your membership keeps working until the end of the period you have already paid for, and you will not be charged again. Cancelling does not delete your account, your Watchlist or your saved stories.
             </P>
           </Section>
 
           <Section title="Refunds">
             <List
               items={[
-                <>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Refund requests are handled under <a href="https://paddle.com/legal/refund-policy" className="underline" style={heading} target="_blank" rel="noreferrer">Paddle&apos;s refund policy</a>, which forms part of Paddle&apos;s buyer terms. Nothing here or there limits the rights you have under consumer protection law where you live.</>,
-                <><b>How to ask.</b> Go to <a href="https://paddle.net" className="underline" style={heading} target="_blank" rel="noreferrer">paddle.net</a>, choose Request refund and use the email address you paid with, or use the link in your Paddle receipt. You can also email <Mail /> and we will help you with the request.</>,
-                <><b>Gifts.</b> Gift codes are covered by the same policy. Once a code has been redeemed the gift has been used, and Paddle takes that into account when it reviews a request.</>,
+                rz ? <>Email <Mail /> from the address you paid with and tell us what went wrong. We review each request and reply by email. Nothing here limits the rights you have under consumer protection law where you live.</> : <>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Refund requests are handled under <a href="https://paddle.com/legal/refund-policy" className="underline" style={heading} target="_blank" rel="noreferrer">Paddle&apos;s refund policy</a>, which forms part of Paddle&apos;s buyer terms. Nothing here or there limits the rights you have under consumer protection law where you live.</>,
+                ...(rz ? [] : [<><b>How to ask.</b> Go to <a href="https://paddle.net" className="underline" style={heading} target="_blank" rel="noreferrer">paddle.net</a>, choose Request refund and use the email address you paid with, or use the link in your Paddle receipt. You can also email <Mail /> and we will help you with the request.</>]),
+                <><b>Gifts.</b> Gift codes are covered by the same policy. Once a code has been redeemed the gift has been used, and we take that into account when we review a request.</>,
                 <><b>Avoiding a charge you do not want.</b> If you do not want to be charged again, cancel before your renewal date. Cancelling is always allowed and takes effect at the end of the period you have paid for.</>,
               ]}
             />
@@ -73,7 +75,9 @@ export default function RefundPage() {
 
           <Section title="Payments, receipts and tax">
             <P>
-              Payments are handled by Paddle, our payment partner and the seller of record. Paddle takes your payment, collects any sales tax or VAT that applies, and sends your receipt. We never see your full card details. Paddle&apos;s own buyer terms also apply to your purchase.
+              {rz
+                ? "Payments are handled by Razorpay, our payment partner. Razorpay takes your payment and we send your receipt. We never see your full card details. Razorpay's own terms also apply to your payment."
+                : "Payments are handled by Paddle, our payment partner and the seller of record. Paddle takes your payment, collects any sales tax or VAT that applies, and sends your receipt. We never see your full card details. Paddle's own buyer terms also apply to your purchase."}
             </P>
           </Section>
 
