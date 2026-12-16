@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Footer from "@/components/Footer";
 import MobileTabBar from "@/components/MobileTabBar";
-import StickyDigestBar from "@/components/StickyDigestBar";
+import DigestPopup from "@/components/DigestPopup";
 import RefCapture from "@/components/RefCapture";
 import Script from "next/script";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
@@ -101,7 +101,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <Footer />
         <RefCapture />
-        <StickyDigestBar />
+        <DigestPopup />
         <MobileTabBar />
         {/* Vercel Web Analytics, loaded directly so it needs no npm package.
             It only reports once Web Analytics is turned on for the project in
