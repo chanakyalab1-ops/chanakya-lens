@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta(
 const GET = [
   { icon: 'shield', title: 'Free Lens+ for as long as we partner', text: 'Every member tool, free, so you can use it and talk about it honestly.' },
   { icon: 'link', title: 'Your own tracked link', text: 'chanakyalens.com/?ref=yourname. We count who signs up through it and send you a clear report.' },
-  { icon: 'chat', title: '20% of first-year revenue', text: 'You receive 20% of what we collect from members you bring in, for their first 12 months. After payment fees and taxes.' },
+  { icon: 'chat', title: '20% of the subscription amount', text: 'You receive 20% of what each member you bring in pays for Lens+ (after any discount, before tax), for their first 12 months. Refunded payments do not count.' },
   { icon: 'eye', title: 'A feature on the site', text: 'A partner page and a mention in our digest, so your audience has a reason to click back to you.' },
 ];
 
@@ -21,7 +21,7 @@ const STEPS = [
   { n: '1', title: 'Apply below', text: 'Tell us about your channel. We reply by email.' },
   { n: '2', title: 'Get your link and a Lens+ account', text: 'We set up your link and give you free access to try everything.' },
   { n: '3', title: 'Share what you honestly like', text: 'Mention us in your own words. We never script you.' },
-  { n: '4', title: 'Get paid monthly', text: 'Payouts begin once Lens+ is live. We tell you the payout minimum and method upfront.' },
+  { n: '4', title: 'Get paid monthly by wire', text: 'Sign in to your dashboard to see sign-ups and earnings. We wire your balance once a month when it reaches $25.' },
 ];
 
 const FAQ = [

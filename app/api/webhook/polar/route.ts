@@ -2,6 +2,8 @@ import { webhooks } from "@polar-sh/sdk/2026-10";
 import { savePolarSubscription } from "@/lib/polarServer";
 import { sendAlert } from "@/lib/alerts";
 import type { PolarSubscription } from "@/lib/polar";
+import { applyReferralRefund, recordReferralOrder } from "@/lib/creatorServer";
+import type { OrderLike } from "@/lib/creatorProgram";
 
 // Polar webhook. Stays public: the signature is the authentication.
 export async function POST(req: Request) {
@@ -34,7 +36,13 @@ export async function POST(req: Request) {
       const sub = event.data as unknown as PolarSubscription;
       await savePolarSubscription(sub, sub.modified_at ?? new Date().toISOString());
     }
-    // order.paid and customer.state_changed need no action: the subscription events above carry everything.
+    // Paid orders that came through a creator link earn that creator a commission; refunds take it back.
+    else if (event.type === "order.paid") {
+      const order = event.data as unknown as OrderLike & { created_at?: string };
+      await recordReferralOrder(order, order.created_at ?? new Date().toISOString());
+    } else if (event.type === "order.refunded") {
+      await applyReferralRefund(event.data as unknown as OrderLike);
+    }
   } catch (e) {
     await sendAlert("polar-webhook", `${event.type}: ${e instanceof Error ? e.message : String(e)}`);
     // A non-2xx makes Polar retry, so a brief database error does not lose a payment.
