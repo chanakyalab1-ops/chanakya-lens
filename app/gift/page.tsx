@@ -23,7 +23,8 @@ export default async function GiftPage({ searchParams }: { searchParams: Promise
 
   const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? '';
   const giftPriceId = process.env.NEXT_PUBLIC_PADDLE_PRICE_ID_GIFT ?? '';
-  const razorpay = paymentProvider() === 'razorpay';
+  const provider = paymentProvider();
+  const razorpay = provider === 'razorpay';
   const giftLabel = process.env.GIFT_PRICE_LABEL ?? '1 year of Lens+';
 
   return (
@@ -52,14 +53,16 @@ export default async function GiftPage({ searchParams }: { searchParams: Promise
             <li><b>2.</b> We email you a gift code straight away.</li>
             <li><b>3.</b> Send the code to your friend. They sign in at <Link href="/redeem" className="underline">chanakyalens.com/redeem</Link> and enter it.</li>
           </ol>
-          {razorpay ? (
+          {provider === 'polar' ? (
+            <p className="text-sm text-center" style={{ color: 'var(--text-on-ink-dim)' }}>Gifts open soon.</p>
+          ) : razorpay ? (
             razorpayGiftConfigured() ? <RazorpayGiftButton label={`Buy a gift: ${giftLabel}`} /> : <p className="text-sm text-center" style={{ color: 'var(--text-on-ink-dim)' }}>Gifts open soon.</p>
           ) : giftPriceId && token ? (
             <GiftButton token={token} priceId={giftPriceId} sandbox={isSandboxToken(token)} label={`Buy a gift: ${giftLabel}`} />
           ) : (
             <p className="text-sm text-center" style={{ color: 'var(--text-on-ink-dim)' }}>Gifts open soon.</p>
           )}
-          <p className="text-[0.75rem] mt-3 text-center" style={{ color: 'var(--text-on-ink-dim)' }}>Paid through {razorpay ? 'Razorpay' : 'Paddle'}, our payment partner. Each code works once.</p>
+          <p className="text-[0.75rem] mt-3 text-center" style={{ color: 'var(--text-on-ink-dim)' }}>Paid through {provider === 'polar' ? 'Polar' : razorpay ? 'Razorpay' : 'Paddle'}, our payment partner. Each code works once.</p>
         </section>
 
         <section className="mb-4">

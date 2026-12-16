@@ -68,12 +68,13 @@ export function SubscribeButton({
   );
 }
 
-export function ManageButton({ provider = 'paddle' }: { provider?: 'paddle' | 'razorpay' }) {
+export function ManageButton({ provider = 'paddle' }: { provider?: 'paddle' | 'razorpay' | 'polar' }) {
   if (provider === 'razorpay') return <RazorpayCancel />;
-  return <PaddleManage />;
+  return <PortalManage endpoint={provider === 'polar' ? '/api/polar/portal' : '/api/paddle/portal'} />;
 }
 
-function PaddleManage() {
+// Paddle and Polar both host a billing portal; the server returns its link.
+function PortalManage({ endpoint }: { endpoint: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +83,7 @@ function PaddleManage() {
     setError(null);
     setBusy(true);
     try {
-      const res = await fetch('/api/paddle/portal', { method: 'POST' });
+      const res = await fetch(endpoint, { method: 'POST' });
       if (res.status === 401) {
         router.push('/account/login');
         return;

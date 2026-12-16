@@ -1,4 +1,7 @@
 import { webhooks } from "@polar-sh/sdk/2026-10";
+import { savePolarSubscription } from "@/lib/polarServer";
+import { sendAlert } from "@/lib/alerts";
+import type { PolarSubscription } from "@/lib/polar";
 
 // Polar webhook. Stays public: the signature is the authentication.
 export async function POST(req: Request) {
@@ -24,15 +27,18 @@ export async function POST(req: Request) {
   }
 
   console.log("polar webhook", event.type);
-  switch (event.type) {
-    case "order.paid":
-      // TODO: a paid order. Deduplicate on the webhook-id header, then grant access.
-      break;
-    case "customer.state_changed":
-      // TODO: reconcile the member's access from the customer state (granted benefits).
-      break;
-    default:
-      break;
+  try {
+    // Every subscription event carries the whole subscription, so one handler keeps the record current:
+    // started, renewed, cancelled (still live until the period ends), revoked, past due.
+    if (event.type.startsWith("subscription.")) {
+      const sub = event.data as unknown as PolarSubscription;
+      await savePolarSubscription(sub, sub.modified_at ?? new Date().toISOString());
+    }
+    // order.paid and customer.state_changed need no action: the subscription events above carry everything.
+  } catch (e) {
+    await sendAlert("polar-webhook", `${event.type}: ${e instanceof Error ? e.message : String(e)}`);
+    // A non-2xx makes Polar retry, so a brief database error does not lose a payment.
+    return Response.json({ error: "Handler failed." }, { status: 500 });
   }
 
   return Response.json({ received: true }, { status: 202 });

@@ -1,13 +1,31 @@
-import { polarClient } from "@/lib/polar";
+import { polarClient, polarProductFor } from "@/lib/polar";
+import { getSessionUser } from "@/lib/supabase-user";
+import { getMembership, isActiveMember } from "@/lib/membership";
 
-// /checkout?products=<product id> starts a Polar checkout and sends the reader there.
-// Polar shows its own confirmation page after payment, so no success URL is set.
+// /checkout?plan=monthly|yearly starts a Polar checkout for the signed-in reader.
+// (?products=<id> also works, limited to the products configured for sale.)
+// The reader's id travels with the payment, so the webhook knows whose membership to start.
 export async function GET(req: Request) {
-  const products = new URL(req.url).searchParams.getAll("products").filter(Boolean);
-  if (products.length === 0) return new Response("Missing products query parameter.", { status: 400 });
+  const url = new URL(req.url);
+  const origin = url.origin;
+
+  const user = await getSessionUser();
+  if (!user?.email) return Response.redirect(`${origin}/account/login`, 302);
+  if (isActiveMember(await getMembership(user.id))) return Response.redirect(`${origin}/account`, 302);
+
+  const plan = url.searchParams.get("plan");
+  const allowed = [polarProductFor("monthly"), polarProductFor("yearly")].filter(Boolean);
+  const wanted = plan === "yearly" || plan === "monthly" ? [polarProductFor(plan)] : url.searchParams.getAll("products");
+  const products = wanted.filter((p) => p && (allowed.length === 0 || allowed.includes(p)));
+  if (products.length === 0) return new Response("Missing or unknown plan.", { status: 400 });
 
   try {
-    const checkout = await polarClient().checkouts.create({ products });
+    const checkout = await polarClient().checkouts.create({
+      products,
+      external_customer_id: user.id,
+      customer_email: user.email,
+      success_url: `${origin}/account?membership=success`,
+    });
     return Response.redirect(checkout.url, 302);
   } catch (e) {
     console.error("polar checkout failed:", e);

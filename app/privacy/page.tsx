@@ -39,7 +39,7 @@ const Mail = () => (
 export const metadata: Metadata = pageMeta("/privacy", "Privacy Policy", "How Chanakya Lens collects, uses and protects your personal data.");
 
 export default function PrivacyPage() {
-  const pay = paymentProvider() === "razorpay" ? "Razorpay" : "Paddle";
+  const pay = paymentProvider() === "razorpay" ? "Razorpay" : paymentProvider() === "polar" ? "Polar" : "Paddle";
   return (
     <>
       <NavDrawer />
@@ -121,7 +121,7 @@ export default function PrivacyPage() {
                 <><B>Vercel</B> hosts the website.</>,
                 <><B>Brevo</B> or <B>Resend</B>, our email delivery providers, deliver our digest emails, so they receive your email address and the email content.</>,
                 <><B>Google</B> provides the optional &ldquo;Sign in with Google&rdquo; feature.</>,
-                pay === "Razorpay" ? <><B>Razorpay</B> processes Lens+ payments on our behalf.</> : <><B>Paddle</B> processes Lens+ payments as seller of record, and collects tax and sends receipts.</>,
+                pay === "Razorpay" ? <><B>Razorpay</B> processes Lens+ payments on our behalf.</> : <><B>{pay}</B> processes Lens+ payments as seller of record, and collects tax and sends receipts.</>,
                 <><B>Anthropic</B> receives the question you type into Ask the Lens, with the stories it needs to answer it, to write the answer.</>,
               ]}
             />
