@@ -81,6 +81,7 @@ export default async function AdminPage() {
           <Link href="/admin/monthly" className="underline" style={{ color: "var(--brand-soft)" }}>Lens Monthly (monthly report)</Link>
           <Link href="/admin/analyst-desk" className="underline" style={{ color: "var(--brand-soft)" }}>The Analyst Desk (writers and review)</Link>
           <Link href="/admin/creator-outreach" className="underline" style={{ color: "var(--brand-soft)" }}>Creator outreach (emails to creators)</Link>
+          <Link href="/admin/creator-payouts" className="underline" style={{ color: "var(--brand-soft)" }}>Creator payouts (earnings and wires)</Link>
           <Link href="/admin/gifts" className="underline" style={{ color: "var(--brand-soft)" }}>Gift codes (resend, see redeemed)</Link>
           <a href="/api/admin/groups" className="underline" style={{ color: "var(--brand-soft)" }}>Group plan requests, download CSV</a>
           <a href="/api/admin/creators" className="underline" style={{ color: "var(--brand-soft)" }}>Creator applications, download CSV</a>
