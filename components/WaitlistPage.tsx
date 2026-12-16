@@ -1,12 +1,14 @@
 import NavDrawer from '@/components/NavDrawer';
 import { Icon } from '@/components/Icon';
 import { WaitlistForm } from '@/components/WaitlistForm';
+import { paymentProvider } from '@/lib/payments';
 
 type Perk = { icon: string; title: string; text: string };
 type Row = { row: string; free: string; paid: string };
 
 // What /membership shows to everyone until MEMBERSHIP_PUBLIC=true.
 export function WaitlistPage({ perks, compare }: { perks: Perk[]; compare: Row[] }) {
+  const provider = paymentProvider();
   return (
     <>
       <NavDrawer />
@@ -41,7 +43,8 @@ export function WaitlistPage({ perks, compare }: { perks: Perk[]; compare: Row[]
             </div>
           </div>
           <p className="text-[0.8rem] mt-3 text-center" style={{ color: 'var(--text-on-ink-dim)' }}>
-            Gift a year of Lens+: a one-time payment, with no renewal. Payments are handled by Paddle, our payment partner and merchant of record. See our <a href="/terms" className="underline">terms</a>, <a href="/privacy" className="underline">privacy policy</a> and <a href="/refund" className="underline">refund policy</a>.
+            {provider === 'paddle' && 'Gift a year of Lens+: a one-time payment, with no renewal. '}
+            {provider === 'razorpay' ? 'Payments are handled by Razorpay, our payment partner.' : `Payments are handled by ${provider === 'polar' ? 'Polar' : 'Paddle'}, our payment partner and merchant of record.`} See our <a href="/terms" className="underline">terms</a>, <a href="/privacy" className="underline">privacy policy</a> and <a href="/refund" className="underline">refund policy</a>.
           </p>
         </section>
 
