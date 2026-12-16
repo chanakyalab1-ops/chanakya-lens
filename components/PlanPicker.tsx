@@ -23,7 +23,7 @@ export default function PlanPicker({
   user: { email: string; id: string } | null;
   monthly: Plan;
   yearly: Plan | null;
-  provider?: 'paddle' | 'razorpay';
+  provider?: 'paddle' | 'razorpay' | 'polar';
 }) {
   const [choice, setChoice] = useState<'monthly' | 'yearly'>(yearly ? 'yearly' : 'monthly');
   const plan = choice === 'yearly' && yearly ? yearly : monthly;
@@ -75,7 +75,11 @@ export default function PlanPicker({
         {yearly && y && card('yearly', 'Yearly', y.amount, y.period, saving ?? 'Best value')}
         {card('monthly', 'Monthly', m.amount, m.period)}
       </div>
-      {user && provider === 'razorpay' ? (
+      {user && provider === 'polar' ? (
+        <a href={`/checkout?plan=${choice === 'yearly' && yearly ? 'yearly' : 'monthly'}`} className="block text-center px-5 py-3 rounded-sm text-[0.95rem] font-semibold transition-opacity hover:opacity-90" style={{ background: '#0E7080', color: '#fff' }}>
+          Upgrade to Lens+
+        </a>
+      ) : user && provider === 'razorpay' ? (
         <RazorpaySubscribe key={plan.priceId} plan={choice === 'yearly' && yearly ? 'yearly' : 'monthly'} wide />
       ) : user ? (
         <SubscribeButton key={plan.priceId} token={token} priceId={plan.priceId} sandbox={sandbox} email={user.email} userId={user.id} label="Upgrade to Lens+" wide />

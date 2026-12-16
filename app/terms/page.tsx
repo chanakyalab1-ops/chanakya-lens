@@ -39,6 +39,7 @@ export const metadata: Metadata = pageMeta("/terms", "Terms of Service", "The te
 
 export default function TermsPage() {
   const rz = paymentProvider() === "razorpay";
+  const polar = paymentProvider() === "polar";
   return (
     <>
       <NavDrawer />
@@ -110,7 +111,7 @@ export default function TermsPage() {
             <List
               items={[
                 "Memberships renew automatically each month or year until you cancel. You can cancel at any time from your account, and you keep access until the end of the period you have paid for.",
-                rz ? <>Payments are taken by Razorpay, our payment partner, and its terms apply to your payment. Our <Link href="/refund" className="underline" style={heading}>refund and cancellation policy</Link> explains refunds.</> : <>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle takes your payment, collects any tax and sends your receipt, and its buyer terms apply to your purchase. Our <Link href="/refund" className="underline" style={heading}>refund and cancellation policy</Link> explains refunds.</>,
+                polar ? <>Our order process is conducted by our online reseller Polar Software, Inc. Polar is the Merchant of Record for all our orders. Polar takes your payment, collects any tax and sends your receipt, and its buyer terms apply to your purchase. Our <Link href="/refund" className="underline" style={heading}>refund and cancellation policy</Link> explains refunds.</> : rz ? <>Payments are taken by Razorpay, our payment partner, and its terms apply to your payment. Our <Link href="/refund" className="underline" style={heading}>refund and cancellation policy</Link> explains refunds.</> : <>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle takes your payment, collects any tax and sends your receipt, and its buyer terms apply to your purchase. Our <Link href="/refund" className="underline" style={heading}>refund and cancellation policy</Link> explains refunds.</>,
                 "A gift code gives one year of Lens+ to whoever redeems it, once. Please do not resell codes or share a membership between several people.",
                 "Ask the Lens answers questions using our own stories and an AI model. Answers can be wrong or out of date, they are not advice, and you should check the stories they cite.",
                 "We may add, change or retire member tools over time. If we change the price, we will tell you before it applies to your next renewal.",
