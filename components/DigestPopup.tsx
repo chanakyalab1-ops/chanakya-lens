@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { supabaseBrowser } from "@/lib/supabase-browser";
 import { insertDigestSignup, readRefCookie } from "@/lib/referral";
 
 const KEY = "cl_digest_popup";
 const QUIET_DAYS = 14;
 const DELAY_MS = 6000;
+const SESSION_KEY = "cl_digest_popup_session";
 // Pages where a pop-up would get in the way.
 const SKIP = ["/account", "/admin", "/membership", "/digest", "/checkout", "/writer", "/gift", "/redeem", "/unsubscribe", "/auth", "/creators"];
 
@@ -29,21 +30,51 @@ function remember(value: string) {
   }
 }
 
-// A once-in-a-while invitation to the daily digest. Appears a few seconds after
-// someone lands (a bottom sheet on phones, a card on desktop), is easy to close,
-// and stays away for two weeks after it is closed. Nothing is locked behind it.
+// An invitation to the daily digest, shown only when someone first opens the
+// site (not on every page they visit), and only to people who are not signed in
+// and have not already subscribed. It appears a few seconds after they land (a
+// bottom sheet on phones, a card on desktop), is easy to close, and stays away
+// for two weeks after it is closed. Nothing is locked behind it.
 export default function DigestPopup() {
-  const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
-  const skip = SKIP.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
   useEffect(() => {
-    if (skip || recentlySeen()) return;
-    const t = window.setTimeout(() => setOpen(true), DELAY_MS);
-    return () => window.clearTimeout(t);
-  }, [skip]);
+    // Only the page they opened the site on, once per visit.
+    try {
+      if (window.sessionStorage.getItem(SESSION_KEY)) return;
+    } catch {
+      // storage blocked: fall through, the two-week memory below still limits it
+    }
+    const path = window.location.pathname;
+    if (SKIP.some((p) => path === p || path.startsWith(p + "/")) || recentlySeen()) return;
+
+    let cancelled = false;
+    let timer: number | undefined;
+    const show = () => {
+      try {
+        window.sessionStorage.setItem(SESSION_KEY, "1");
+      } catch {
+        // fine without it
+      }
+      setOpen(true);
+    };
+    // Signed-in readers already have an account, so they are not asked.
+    supabaseBrowser()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (cancelled || data.session) return;
+        timer = window.setTimeout(show, DELAY_MS);
+      })
+      .catch(() => {
+        if (!cancelled) timer = window.setTimeout(show, DELAY_MS);
+      });
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -72,7 +103,7 @@ export default function DigestPopup() {
     setStatus("done");
   }
 
-  if (!open || skip) return null;
+  if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label="Sign up for the daily digest">
