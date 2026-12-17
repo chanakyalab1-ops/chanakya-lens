@@ -77,7 +77,7 @@ export default function MobileTabBar() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className="flex flex-col items-center justify-center gap-0.5 py-2"
-                style={{ color: active ? "var(--brand-soft)" : isPlus ? "#C97B4A" : "var(--text-on-ink-dim)" }}
+                style={{ color: active ? "var(--brand-soft)" : isPlus ? "var(--accent-warm)" : "var(--text-on-ink-dim)" }}
               >
                 <TabIcon active={active} />
                 <span className="text-[0.6875rem] font-medium tracking-wide">{label}</span>

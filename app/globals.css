@@ -25,10 +25,12 @@
   --settled: #8A8A92;
   --border: #323236;
   --radius: 2px;
+  --accent-warm: #C97B4A;
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
+  --accent-warm: #A85B28; /* darker so it reads on white (5:1) */
   --bg: #F5F7FA;
   --ink-soft: #FFFFFF;
   --ink-card: #FFFFFF;
