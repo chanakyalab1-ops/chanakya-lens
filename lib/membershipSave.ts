@@ -5,7 +5,8 @@ import { sendWelcomeEmail } from "./welcomeSend";
 // Stores a member's record from any payment provider. Shared by the Razorpay and Polar webhooks.
 // Events can arrive out of order, and a reader can hold two subscriptions, so an event only
 // replaces the record when it is newer and, for a different subscription, when it is live
-// (or the stored one has ended). A reader who was not a member and now is gets a welcome email.
+// (or the stored one has ended). A reader who was not a member and now is gets a welcome email,
+// once: a failed payment that is later paid does not send it again.
 export async function applyMembershipRow(row: MembershipRow): Promise<void> {
   const db = supabaseServer();
   const { data } = await db.from("memberships").select("last_event_at, provider_subscription_id, status").eq("user_id", row.user_id).maybeSingle();
@@ -16,6 +17,9 @@ export async function applyMembershipRow(row: MembershipRow): Promise<void> {
   const { error } = await db.from("memberships").upsert(row, { onConflict: "user_id" });
   if (error) throw new Error(`Failed to save membership: ${error.message}`);
 
+  // A payment that fails and then succeeds (past_due, then active again) or a pause
+  // that ends is the same member carrying on, not someone new, so no second welcome.
   const live = (st?: string) => st === "active" || st === "trialing";
-  if (live(row.status) && !live(stored?.status)) await sendWelcomeEmail(row.user_id);
+  const carriedOn = (st?: string) => live(st) || st === "past_due" || st === "paused";
+  if (live(row.status) && !carriedOn(stored?.status)) await sendWelcomeEmail(row.user_id);
 }
