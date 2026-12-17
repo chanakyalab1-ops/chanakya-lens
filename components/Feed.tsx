@@ -731,7 +731,7 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
               My Lens
             </button>
           )}
-          {categories.map((cat) => (
+          {(categories.length > 1 ? categories : []).map((cat) => (
             <button
               key={cat}
               onClick={() => {
