@@ -109,7 +109,7 @@ export default function DigestPopup() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="your@email.com"
                 className="w-full rounded-sm border px-3 py-3 text-base outline-none"
-                style={{ background: "var(--ink)", borderColor: "var(--border)", color: "var(--text-on-ink)" }}
+                style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text-on-ink)" }}
               />
               <button type="submit" disabled={status === "loading"} className="w-full rounded-sm py-3 text-sm font-semibold" style={{ background: "var(--brand-soft)", color: "var(--on-brand)" }}>
                 {status === "loading" ? "Signing you up…" : "Send me the digest"}
