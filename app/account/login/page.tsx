@@ -33,6 +33,27 @@ export default function AccountLoginPage() {
     }
   }
 
+  async function handleForgot() {
+    setError(null);
+    setMessage(null);
+    if (!email.trim()) {
+      setError('Type your email above first, then tap "Forgot password?" again.');
+      return;
+    }
+    setLoading(true);
+    const supabase = supabaseBrowser();
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin + '/auth/callback?next=/account/reset',
+    });
+    setLoading(false);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    // Same wording whether or not the email has an account, so it does not reveal who is registered.
+    setMessage('If that email has an account, a link to choose a new password is on its way. Check your inbox and spam folder.');
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -136,6 +157,14 @@ export default function AccountLoginPage() {
                 style={{ borderColor: 'var(--border)' }}
               />
             </div>
+
+            {mode === 'signin' && (
+              <div className="-mt-2 text-right">
+                <button type="button" onClick={handleForgot} disabled={loading} className="text-xs underline disabled:opacity-40" style={{ color: 'var(--brand-soft)' }}>
+                  Forgot password?
+                </button>
+              </div>
+            )}
 
             <button
               type="submit"
