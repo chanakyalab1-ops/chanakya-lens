@@ -39,7 +39,7 @@ export default function FirstVisitStrip() {
             Start here →
           </Link>
         </p>
-        <button onClick={dismiss} aria-label="Dismiss" className="font-mono text-sm px-2 hover:opacity-70" style={{ color: 'var(--text-on-ink-dim)' }}>
+        <button onClick={dismiss} aria-label="Dismiss" className="font-mono text-lg -my-2 -mr-2 h-10 w-10 hover:opacity-70" style={{ color: 'var(--text-on-ink-dim)' }}>
           ×
         </button>
       </div>

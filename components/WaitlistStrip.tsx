@@ -11,9 +11,11 @@ export default function WaitlistStrip() {
   const [show, setShow] = useState(false);
   useEffect(() => {
     try {
-      if (!window.localStorage.getItem(KEY)) setTimeout(() => setShow(true), 0);
+      // First-time visitors see only the "New here?" strip; this one waits until it is dismissed.
+      const introDone = window.localStorage.getItem('cl_intro_dismissed') === '1';
+      if (introDone && !window.localStorage.getItem(KEY)) setTimeout(() => setShow(true), 0);
     } catch {
-      setTimeout(() => setShow(true), 0);
+      // storage blocked: skip the strip rather than stack two
     }
   }, []);
   if (!show) return null;
@@ -33,7 +35,7 @@ export default function WaitlistStrip() {
             // fine without it
           }
         }}
-        className="shrink-0 text-lg leading-none opacity-80 hover:opacity-100"
+        className="shrink-0 -my-2 -mr-2 h-10 w-10 text-xl leading-none opacity-80 hover:opacity-100"
       >
         ×
       </button>
