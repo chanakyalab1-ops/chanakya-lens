@@ -40,6 +40,11 @@ const tagLabel: Record<ConfidenceLevel, string> = {
 // straight away (lib/siteRefresh.ts), so this is only a safety net.
 export const revalidate = 43200;
 
+// No story is built ahead of time, but declaring this lets each one be cached after its first visit.
+export function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const story = await getStoryBySlug(slug);
