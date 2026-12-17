@@ -149,6 +149,8 @@ export default function AccountLoginPage() {
               </label>
               <input
                 type="password"
+                aria-label="Password"
+                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
