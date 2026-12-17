@@ -31,6 +31,10 @@
     {
       "path": "/api/monthly-draft",
       "schedule": "0 6 27 * *"
+    },
+    {
+      "path": "/api/trim-data",
+      "schedule": "30 3 * * *"
     }
   ]
 }
