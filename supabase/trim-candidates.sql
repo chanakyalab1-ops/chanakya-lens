@@ -4,11 +4,11 @@
 -- sources, so they do not depend on these rows.
 --
 -- Run this whole file once in the Supabase SQL editor. Then run
---   select trim_story_candidates(21);
+--   select trim_story_candidates(7);
 -- again and again until it returns 0 (each call removes up to 20,000 rows).
 -- After that, the daily cleanup (/api/trim-data) keeps it small.
 
-create or replace function trim_story_candidates(keep_days int default 21)
+create or replace function trim_story_candidates(keep_days int default 7)
 returns integer
 language plpgsql
 security definer
