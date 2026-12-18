@@ -23,7 +23,9 @@ export async function POST(req: Request) {
   } catch (e) {
     if (e instanceof webhooks.PolarWebhookVerificationError) return Response.json({ received: false }, { status: 403 });
     // Signed but a type this SDK version does not know: acknowledge so Polar does not retry.
+    if (e instanceof webhooks.PolarWebhookUnknownTypeError) console.log("polar webhook: unknown type ignored", e.message);
     if (e instanceof webhooks.PolarWebhookUnknownTypeError) return Response.json({ received: true }, { status: 202 });
+    console.log("polar webhook: rejected", e instanceof Error ? e.message : String(e));
     if (e instanceof webhooks.PolarWebhookError) return Response.json({ received: false }, { status: 400 });
     throw e;
   }
