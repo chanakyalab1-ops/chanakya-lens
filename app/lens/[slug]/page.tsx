@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import NavDrawer from "@/components/NavDrawer";
 import { CompactCard, MobileRow } from "@/components/Feed";
 import { getAllStories } from "@/lib/stories";
+import { timelineMonths } from "@/lib/timeline";
 import { ALL_ENTITIES, coverageCounts, getLensEntity, isThinCountry, storiesFor, type LensKind } from "@/lib/lens";
 
 // 12 hours. Publishing, editing and unpublishing refresh the affected pages
@@ -41,6 +42,7 @@ export default async function LensEntityPage({ params }: { params: Promise<{ slu
   const shown = matched.slice(0, SHOWN);
   const coverage = coverageCounts(matched).slice(0, 8);
   const totalSources = coverage.reduce((n, [, c]) => n + c, 0);
+  const months = matched.length >= 3 ? timelineMonths(matched) : [];
   const related = (entity.related ?? []).map(getLensEntity).filter((e): e is NonNullable<typeof e> => !!e);
 
   return (
@@ -106,6 +108,27 @@ export default async function LensEntityPage({ params }: { params: Promise<{ slu
                 </>
               )}
             </section>
+
+            {months.length > 0 && (
+              <section className="mt-10 max-w-2xl">
+                <h2 className="font-display font-bold text-lg mb-4" style={{ color: "var(--brand-soft)" }}>Timeline</h2>
+                <ol className="border-l pl-5 space-y-6" style={{ borderColor: "var(--border)" }}>
+                  {months.map((m) => (
+                    <li key={m.label}>
+                      <div className="font-mono text-[0.6875rem] uppercase tracking-widest mb-2" style={{ color: "var(--text-on-ink-dim)" }}>{m.label}</div>
+                      <ul className="space-y-2">
+                        {m.items.map((i) => (
+                          <li key={i.slug} className="flex gap-3 text-[0.9rem]">
+                            <span className="font-mono text-[0.72rem] w-12 shrink-0 pt-0.5" style={{ color: "var(--text-on-ink-dim)" }}>{i.day}</span>
+                            <Link href={`/story/${i.slug}`} className="hover:underline" style={{ color: "var(--text-on-ink)" }}>{i.headline}</Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
           </div>
 
           <aside className="mt-9 lg:mt-0 lg:sticky lg:top-4 space-y-6">
