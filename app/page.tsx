@@ -8,6 +8,7 @@ import GetStartedCard from "@/components/GetStartedCard";
 import Link from "next/link";
 import { biggestMove } from "@/lib/marketWhy";
 import LiveMarketTicker from "@/components/LiveMarketTicker";
+import { BLIND_SPOT_PICKS, blindSpots } from "@/lib/blindSpots";
 import { filterFreshRows } from "@/components/MarketTicker";
 import { getAllStories } from "@/lib/stories";
 import { pickTodaysSignal, recentWindow } from "@/lib/signal";
@@ -37,6 +38,7 @@ export default async function FeedPage() {
   const recent = recentWindow(stories);
   const trending = trendingTopics(stories);
   const lensWeek = weeklyCounts(SYSTEMS, stories);
+  const blind = Object.fromEntries(BLIND_SPOT_PICKS.map((p) => [p.id, blindSpots(stories, p)]));
 
   return (
     <>
@@ -65,7 +67,7 @@ export default async function FeedPage() {
       )}
 
       <Suspense fallback={null}>
-        <Feed stories={stories} signalSlugs={signal.map((s) => s.slug)} todayCount={recent.stories.length} windowLabel={recent.label} trending={trending} lensWeek={lensWeek} analysis={analysis} toolsOpen={process.env.MEMBERSHIP_PUBLIC === "true"} />
+        <Feed stories={stories} signalSlugs={signal.map((s) => s.slug)} todayCount={recent.stories.length} windowLabel={recent.label} trending={trending} lensWeek={lensWeek} analysis={analysis} blindSpots={blind} toolsOpen={process.env.MEMBERSHIP_PUBLIC === "true"} />
       </Suspense>
     </>
   );

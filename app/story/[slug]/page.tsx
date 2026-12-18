@@ -25,6 +25,8 @@ import { groupSources } from "@/lib/groupSources";
 import { hubsForStory } from "@/lib/lens";
 import { seoTitle } from "@/lib/seo";
 import { getThread } from "@/lib/threads";
+import { whyItMatters } from "@/lib/whyItMatters";
+import ReadingProgress from "@/components/ReadingProgress";
 const tagColor: Record<ConfidenceLevel, string> = {
   direct: "var(--direct)",
   likely: "var(--likely)",
@@ -151,6 +153,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
         <span className="w-[52px]" aria-hidden />
       </div>
       <div className="max-w-7xl mx-auto px-4 md:px-5 pt-4 md:pt-7 pb-16">
+      <ReadingProgress />
       <article className="max-w-2xl mx-auto md:max-w-none flex flex-col md:grid md:grid-cols-[minmax(0,1fr)_380px] md:gap-12">
         <div className="contents md:flex md:flex-col">
         <Link
@@ -251,6 +254,25 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
           <ListenButton text={[story.headline, story.dek, story.body, story.chanakyaAnalysis].filter(Boolean).join(". ")} />
         </div>
         <AnalystPrompt slug={slug} />
+        {whyItMatters(story, 160) && (
+          <p className="mb-5 md:mb-6 border-l-4 pl-3.5 py-0.5 text-[0.98rem] md:text-[1.05rem] leading-snug font-semibold md:max-w-[42rem]" style={{ borderColor: "var(--brand-soft)", color: "var(--text-on-ink)" }}>
+            <span className="font-mono text-[0.6875rem] uppercase tracking-wide mr-2" style={{ color: "var(--brand-soft)" }}>Why it matters</span>
+            {whyItMatters(story, 160)}
+          </p>
+        )}
+        {story.status === "developing" && thread.length > 1 && (
+          <section aria-label="Earlier reports" className="mb-5 md:mb-6 md:max-w-[42rem]">
+            <div className="font-mono text-[0.6875rem] uppercase tracking-widest mb-2" style={{ color: "var(--developing)" }}>Developing: earlier reports</div>
+            <ol className="border-l-2 pl-4 space-y-2" style={{ borderColor: "var(--developing)" }}>
+              {thread.filter((t) => t.slug !== slug).slice(-3).map((t) => (
+                <li key={t.slug} className="text-[0.9rem] leading-snug">
+                  <span className="font-mono text-[0.6875rem] mr-2" style={{ color: "var(--text-on-ink-dim)" }}>{formatStoryDate(t.publishedAt)}</span>
+                  <Link href={`/story/${t.slug}`} className="hover:underline">{t.headline}</Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         <div className="max-md:order-2 mb-6 md:mb-8 space-y-4 md:space-y-5 md:max-w-[42rem]">
           <h2 className="sr-only">What happened</h2>
@@ -321,6 +343,8 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
           </div>
         )}
 
+        {/* On a phone the article comes first; Off-Lens follows it instead of filling the first screen. */}
+        <div className="max-md:order-3">
         <OffLensSection
           headline={story.headline}
           sources={story.sources}
@@ -329,6 +353,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
           offLensCountries={story.offLensCountries}
           gated
         />
+        </div>
 
         </aside>
       </article>

@@ -11,6 +11,9 @@ import { matchInterests, type Interest } from "@/lib/interests";
 import { applyFocus, countryOptions, isFocused, NO_FOCUS, type Focus } from "@/lib/focus";
 import { getLocalReads } from "@/components/ReadMarker";
 import type { TrendingTopic } from "@/lib/trending";
+import BlindSpots from "@/components/BlindSpots";
+import type { BlindSpot } from "@/lib/blindSpots";
+import { whyItMatters } from "@/lib/whyItMatters";
 // Publisher photos are hot-linked, and some sites refuse that. A photo that fails
 // to load is dropped instead of leaving a broken-image icon.
 function SafeImage(props: React.ComponentProps<typeof Image>) {
@@ -130,26 +133,6 @@ const EXPLORE: { href: string; label: string }[] = [
   { href: "/digest", label: "Daily digest" },
   { href: "/membership", label: "Lens+" },
 ];
-
-// Phones only: one row of the site's main features, so they are visible without scrolling the whole feed.
-function ExploreStrip() {
-  return (
-    <nav aria-label="Explore" className="lg:hidden max-w-7xl mx-auto px-4 pt-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
-      <span className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-widest" style={{ color: "var(--brand-soft)" }}>Explore</span>
-      {EXPLORE.map((e) => (
-        <Link
-          key={e.href}
-          prefetch={false}
-          href={e.href}
-          className="shrink-0 font-mono text-[0.6875rem] whitespace-nowrap rounded-full border px-3 py-1.5"
-          style={{ color: "var(--text-body)", borderColor: e.label === "Lens+" ? "#0E7080" : "var(--border)" }}
-        >
-          {e.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
 
 // Phones only: Off-Lens and The Analyst Desk as two swipeable cards right under the first stories.
 function FeatureCards({ analysis }: { analysis?: AnalysisItem[] }) {
@@ -455,6 +438,9 @@ export function SignalPanel({ stories, moreCount, moreLabel = "More from today",
                   )}
                 </span>
                 <span className="block font-display font-bold text-[1rem] leading-tight line-clamp-2 lg:line-clamp-3">{story.headline}</span>
+                {whyItMatters(story, 90) && (
+                  <span className="text-[0.78rem] leading-snug mt-1 line-clamp-2" style={{ color: "var(--brand-soft)" }}>Why it matters: {whyItMatters(story, 90)}</span>
+                )}
                 <span className="hidden lg:block font-mono text-[0.6875rem] mt-1.5" style={{ color: "var(--text-on-ink-dim)" }}>
                   {formatStoryDate(story.publishedAt)}
                 </span>
@@ -562,26 +548,47 @@ function LensBand({ weekly }: { weekly?: Record<string, number> }) {
   );
 }
 
-function TrendingRow({ topics }: { topics: TrendingTopic[] }) {
+function TrendingRow({ topics, explore }: { topics: TrendingTopic[]; explore?: boolean }) {
   return (
-    <div className="max-w-7xl mx-auto px-4 pt-3 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
-      <span className="shrink-0 inline-flex items-center gap-1.5 font-mono text-[0.6875rem] uppercase tracking-widest" style={{ color: "var(--brand-soft)" }}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
-          <path d="M2 12l4-4 3 3 5-6" />
-          <path d="M10 5h4v4" />
-        </svg>
-        Trending
-      </span>
-      {topics.map((t) => (
-        <Link
-          key={t.slug}
-          href={`/lens/${t.slug}`}
-          className="shrink-0 font-mono text-[0.6875rem] whitespace-nowrap rounded-full border px-3 py-1 transition-colors hover:opacity-80"
-          style={{ color: "var(--text-body)", borderColor: "var(--border)" }}
-        >
-          {t.name}
-        </Link>
-      ))}
+    <div className={`max-w-7xl mx-auto px-4 pt-3 flex items-center gap-2.5 overflow-x-auto no-scrollbar${topics.length === 0 ? " lg:hidden" : ""}`}>
+      {topics.length > 0 && (
+        <>
+          <span className="shrink-0 inline-flex items-center gap-1.5 font-mono text-[0.6875rem] uppercase tracking-widest" style={{ color: "var(--brand-soft)" }}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+              <path d="M2 12l4-4 3 3 5-6" />
+              <path d="M10 5h4v4" />
+            </svg>
+            Trending
+          </span>
+          {topics.map((t) => (
+            <Link
+              key={t.slug}
+              href={`/lens/${t.slug}`}
+              className="shrink-0 font-mono text-[0.6875rem] whitespace-nowrap rounded-full border px-3 py-1 transition-colors hover:opacity-80"
+              style={{ color: "var(--text-body)", borderColor: "var(--border)" }}
+            >
+              {t.name}
+            </Link>
+          ))}
+        </>
+      )}
+      {/* Phones: the site's main features continue in the same row instead of a second one. */}
+      {explore && (
+        <>
+          <span className="lg:hidden shrink-0 self-stretch w-px" style={{ background: "var(--border)" }} aria-hidden="true" />
+          {EXPLORE.map((e) => (
+            <Link
+              key={e.href}
+              prefetch={false}
+              href={e.href}
+              className="lg:hidden shrink-0 font-mono text-[0.6875rem] whitespace-nowrap rounded-full border px-3 py-1"
+              style={{ color: "var(--text-body)", borderColor: e.label === "Lens+" ? "#0E7080" : "var(--border)" }}
+            >
+              {e.label}
+            </Link>
+          ))}
+        </>
+      )}
     </div>
   );
 }
@@ -633,7 +640,7 @@ function useUrlQuery(): string {
   return query;
 }
 
-export default function Feed({ stories, signalSlugs, todayCount, windowLabel, trending, lensWeek, toolsOpen, analysis }: { analysis?: AnalysisItem[]; toolsOpen?: boolean; stories: Story[]; signalSlugs?: string[]; todayCount?: number; windowLabel?: string; trending?: TrendingTopic[]; lensWeek?: Record<string, number> }) {
+export default function Feed({ stories, signalSlugs, todayCount, windowLabel, trending, lensWeek, toolsOpen, analysis, blindSpots }: { blindSpots?: Record<string, BlindSpot[]>; analysis?: AnalysisItem[]; toolsOpen?: boolean; stories: Story[]; signalSlugs?: string[]; todayCount?: number; windowLabel?: string; trending?: TrendingTopic[]; lensWeek?: Record<string, number> }) {
   const categories = useMemo(
     () => ["All", ...Array.from(new Set(stories.map((s) => s.category)))],
     [stories]
@@ -802,14 +809,8 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
           )}
         </div>
       )}
-      {trending && trending.length > 0 && (
-        <TrendingRow topics={trending} />
-      )}
-      {showRails && <ExploreStrip />}
-      {treated.length > 0 && (
-        <div className="hidden md:block max-w-7xl mx-auto px-4 pt-3">
-          <ImpactLegend />
-        </div>
+      {((trending && trending.length > 0) || showRails) && (
+        <TrendingRow topics={trending ?? []} explore={showRails} />
       )}
       <main className="max-w-7xl mx-auto px-4 pb-16 lg:grid lg:grid-cols-[1fr_280px] lg:gap-6 lg:items-start">
         <div>
@@ -824,6 +825,13 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
             </div>
           )}
 
+          {treated.length > 0 && (
+            <div className="hidden md:block pt-3">
+              <ImpactLegend />
+            </div>
+          )}
+
+          {showRails && blindSpots && <BlindSpots data={blindSpots} />}
           {showRails && <LensBand weekly={lensWeek} />}
           {showRails && <FeatureCards analysis={analysis} />}
 
