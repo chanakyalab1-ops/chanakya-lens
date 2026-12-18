@@ -23,7 +23,7 @@ export default async function AskPage() {
         <Link href="/account" className="font-mono text-[0.6875rem] uppercase tracking-wide hover:opacity-80" style={{ color: 'var(--text-on-ink-dim)' }}>← Your account</Link>
         <h1 className="font-display text-3xl font-bold mt-4 mb-2">Ask the Lens</h1>
         <p className="text-[0.95rem] leading-relaxed mb-6" style={{ color: 'var(--text-body)' }}>
-          Ask a question and get an answer built only from our own stories, with the stories it came from. If we have not covered it, it says so.
+          Ask a question and get an answer built only from our own stories, with the stories it came from. If we have not covered it, it says so. You can also paste a claim to see whether our stories support it.
         </p>
         {access === 'locked' ? <UpgradeNotice feature="ask" icon="chat" /> : <AskForm limit={ASK_DAILY_LIMIT} />}
       </div>

@@ -46,3 +46,30 @@ export function citedSlugs(answer: string, provided: AskStory[]): string[] {
   for (const m of answer.matchAll(/\[([a-z0-9-]+)\]/g)) if (ok.has(m[1]) && !out.includes(m[1])) out.push(m[1]);
   return out;
 }
+
+export type Verdict = "SUPPORTED" | "CONTRADICTED" | "PARTLY" | "NOT COVERED";
+const VERDICTS: Verdict[] = ["SUPPORTED", "CONTRADICTED", "PARTLY", "NOT COVERED"];
+
+// Checks one claim against our own stories only. The first line of the reply is the verdict.
+export function buildCheckPrompt(claim: string, stories: AskStory[]): { system: string; user: string } {
+  const system =
+    "You check a claim using ONLY the Chanakya Lens stories provided. Never use outside knowledge and never invent facts. " +
+    "Reply in this exact shape. Line 1: one of SUPPORTED, CONTRADICTED, PARTLY, NOT COVERED (nothing else on that line). " +
+    "Then up to 100 words on what the stories say about the claim, citing each story as [slug] using the exact slug given. " +
+    "Then a last line starting with 'Left out:' naming important context the claim omits according to the stories, or 'Left out: nothing notable'. " +
+    "If the stories do not address the claim, line 1 is NOT COVERED.";
+  const user =
+    `Claim: ${claim}\n\nStories:\n` +
+    stories.map((s) => `[${s.slug}] ${s.headline}\n${s.dek}\n${(s.chanakyaAnalysis ?? "").slice(0, 600)}`).join("\n\n");
+  return { system, user };
+}
+
+// Splits a reply into its verdict and the rest. An unrecognised first line counts as NOT COVERED,
+// so a malformed reply never reads as a confirmation.
+export function parseVerdict(reply: string): { verdict: Verdict; text: string } {
+  const lines = reply.trim().split("\n");
+  const first = (lines[0] ?? "").replace(/[^A-Za-z ]/g, "").trim().toUpperCase();
+  const verdict = VERDICTS.find((v) => v === first);
+  if (!verdict) return { verdict: "NOT COVERED", text: reply.trim() };
+  return { verdict, text: lines.slice(1).join("\n").trim() };
+}
