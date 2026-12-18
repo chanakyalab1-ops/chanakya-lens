@@ -60,9 +60,7 @@ export default async function FeedPage() {
               {" "}· Related coverage:{" "}
               <Link href={`/story/${move.story.slug}`} className="underline" style={{ color: "var(--brand-soft)" }}>{move.story.headline}</Link>
             </>
-          ) : (
-            <> · We have no story on this yet.</>
-          )}
+          ) : null}
         </div>
       )}
 
