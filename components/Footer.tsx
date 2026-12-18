@@ -1,4 +1,5 @@
 ﻿import Link from "next/link";
+import { askAiLinks } from "@/lib/askAiLinks";
 
 export default function Footer() {
   return (
@@ -49,6 +50,12 @@ export default function Footer() {
               <a href="https://www.facebook.com/share/1HntT8Xo6x/" target="_blank" rel="noreferrer" className="block text-sm hover:opacity-80" style={{ color: "var(--text-body)" }}>Facebook</a>
             </div>
           </div>
+        </div>
+        <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="font-mono text-[0.6875rem] uppercase tracking-widest" style={{ color: "var(--text-on-ink-dim)" }}>Ask your AI about Chanakya Lens</span>
+          {askAiLinks().map((l) => (
+            <a key={l.name} href={l.href} target="_blank" rel="noopener noreferrer" className="text-sm underline hover:opacity-80" style={{ color: "var(--brand-soft)" }}>{l.name}</a>
+          ))}
         </div>
         <div className="pt-6 border-t flex items-center justify-between" style={{ borderColor: "var(--border)" }}>
           <span className="font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>
