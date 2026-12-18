@@ -6,7 +6,6 @@ import FirstVisitStrip from "@/components/FirstVisitStrip";
 import WaitlistStrip from "@/components/WaitlistStrip";
 import GetStartedCard from "@/components/GetStartedCard";
 import LiveMarketTicker from "@/components/LiveMarketTicker";
-import WorldClocks from "@/components/WorldClocks";
 import { BLIND_SPOT_PICKS, blindSpots } from "@/lib/blindSpots";
 import { filterFreshRows } from "@/components/MarketTicker";
 import { getAllStories } from "@/lib/stories";
@@ -48,7 +47,6 @@ export default async function FeedPage() {
       {process.env.MEMBERSHIP_PUBLIC !== "true" && <WaitlistStrip />}
 
       <LiveMarketTicker initialRows={filterFreshRows(marketRows)} />
-      <WorldClocks />
 
       <Suspense fallback={null}>
         <Feed stories={stories} signalSlugs={signal.map((s) => s.slug)} todayCount={recent.stories.length} windowLabel={recent.label} trending={trending} lensWeek={lensWeek} analysis={analysis} blindSpots={blind} toolsOpen={process.env.MEMBERSHIP_PUBLIC === "true"} />
