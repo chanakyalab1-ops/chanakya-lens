@@ -5,6 +5,8 @@ import Feed from "@/components/Feed";
 import FirstVisitStrip from "@/components/FirstVisitStrip";
 import WaitlistStrip from "@/components/WaitlistStrip";
 import GetStartedCard from "@/components/GetStartedCard";
+import Link from "next/link";
+import { biggestMove } from "@/lib/marketWhy";
 import LiveMarketTicker from "@/components/LiveMarketTicker";
 import { filterFreshRows } from "@/components/MarketTicker";
 import { getAllStories } from "@/lib/stories";
@@ -30,6 +32,7 @@ export const revalidate = 43200;
 export default async function FeedPage() {
   const [stories, marketRows, posts] = await Promise.all([getAllStories(), getMarketRows(), listPosts({ status: "published" })]);
   const analysis = [...posts].sort((a, b) => new Date(b.publishedAt ?? 0).getTime() - new Date(a.publishedAt ?? 0).getTime()).slice(0, 3).map((p) => ({ slug: p.slug, title: p.title, authorName: p.authorName }));
+  const move = biggestMove(filterFreshRows(marketRows), stories);
   const signal = pickTodaysSignal(stories);
   const recent = recentWindow(stories);
   const trending = trendingTopics(stories);
@@ -45,6 +48,21 @@ export default async function FeedPage() {
       {process.env.MEMBERSHIP_PUBLIC !== "true" && <WaitlistStrip />}
 
       <LiveMarketTicker initialRows={filterFreshRows(marketRows)} />
+      {move && (
+        <div className="px-4 py-2 text-[0.82rem]" style={{ color: "var(--text-on-ink-dim)" }}>
+          <span className="font-mono uppercase tracking-wide" style={{ color: "var(--text-on-ink)" }}>
+            {move.label} {move.changePercent > 0 ? "up" : "down"} {Math.abs(move.changePercent).toFixed(1)}% today
+          </span>
+          {move.story ? (
+            <>
+              {" "}· Related coverage:{" "}
+              <Link href={`/story/${move.story.slug}`} className="underline" style={{ color: "var(--brand-soft)" }}>{move.story.headline}</Link>
+            </>
+          ) : (
+            <> · We have no story on this yet.</>
+          )}
+        </div>
+      )}
 
       <Suspense fallback={null}>
         <Feed stories={stories} signalSlugs={signal.map((s) => s.slug)} todayCount={recent.stories.length} windowLabel={recent.label} trending={trending} lensWeek={lensWeek} analysis={analysis} toolsOpen={process.env.MEMBERSHIP_PUBLIC === "true"} />
