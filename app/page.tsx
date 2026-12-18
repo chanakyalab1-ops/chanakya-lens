@@ -49,7 +49,7 @@ export default async function FeedPage() {
 
       <LiveMarketTicker initialRows={filterFreshRows(marketRows)} />
       {move && (
-        <div className="max-w-6xl mx-auto px-5 pt-2 text-[0.82rem]" style={{ color: "var(--text-on-ink-dim)" }}>
+        <div className="px-4 py-2 text-[0.82rem]" style={{ color: "var(--text-on-ink-dim)" }}>
           <span className="font-mono uppercase tracking-wide" style={{ color: "var(--text-on-ink)" }}>
             {move.label} {move.changePercent > 0 ? "up" : "down"} {Math.abs(move.changePercent).toFixed(1)}% today
           </span>
