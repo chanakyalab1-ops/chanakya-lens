@@ -1,6 +1,7 @@
 ﻿"use client";
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import CaughtUp from "@/components/CaughtUp";
 import Image from "next/image";
 import { Story } from "@/lib/stories";
 import { formatStoryDate } from "@/lib/formatDate";
@@ -901,6 +902,8 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
               )}
             </div>
           )}
+
+          {showRails && filtered.length > 0 && <CaughtUp windowLabel={windowLabel} />}
 
           <div className="mt-6 p-4 rounded-sm border border-dashed flex items-center justify-between gap-3" style={{ borderColor: "var(--border)" }}>
             <div className="text-[0.78rem]" style={{ color: "var(--text-on-ink-dim)" }}>
