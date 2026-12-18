@@ -30,3 +30,22 @@ describe("helpers", () => {
     expect(buildAskPrompt("q", stories).system).toContain("ONLY");
   });
 });
+
+import { buildCheckPrompt, parseVerdict } from "./ask";
+describe("claim check", () => {
+  it("reads the verdict from the first line", () => {
+    expect(parseVerdict("SUPPORTED\nThe stories agree [a].\nLeft out: nothing notable")).toEqual({ verdict: "SUPPORTED", text: "The stories agree [a].\nLeft out: nothing notable" });
+    expect(parseVerdict("contradicted.\nNo.").verdict).toBe("CONTRADICTED");
+    expect(parseVerdict("PARTLY\nx").verdict).toBe("PARTLY");
+  });
+  it("never reads a malformed reply as a confirmation", () => {
+    expect(parseVerdict("Yes, that is true.").verdict).toBe("NOT COVERED");
+    expect(parseVerdict("").verdict).toBe("NOT COVERED");
+  });
+  it("builds a prompt that limits the model to the stories", () => {
+    const p = buildCheckPrompt("India banned oil", [{ slug: "s1", headline: "H", dek: "D", category: "c" }]);
+    expect(p.system).toMatch(/ONLY/);
+    expect(p.user).toContain("[s1] H");
+    expect(p.user).toContain("Claim: India banned oil");
+  });
+});
