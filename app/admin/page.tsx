@@ -88,6 +88,7 @@ export default async function AdminPage() {
           <a href="/api/admin/creators?type=referrals" className="underline" style={{ color: "var(--brand-soft)" }}>Sign-ups per creator link, download CSV</a>
           <Link href="/admin/push" className="underline" style={{ color: "var(--brand-soft)" }}>Notifications</Link>
           <Link href="/review/duplicates" className="underline" style={{ color: "var(--brand-soft)" }}>Possible duplicate stories</Link>
+          <a href="/api/admin/backup" className="underline" style={{ color: "var(--brand-soft)" }}>Full data backup, download JSON</a>
           <a href="/api/admin/waitlist" className="underline" style={{ color: "var(--brand-soft)" }}>
             Lens+ waitlist{waitlist === null ? " (run waitlist.sql)" : ` (${waitlist})`}, download CSV
           </a>
