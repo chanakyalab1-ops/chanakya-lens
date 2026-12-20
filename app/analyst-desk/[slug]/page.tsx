@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import NavDrawer from '@/components/NavDrawer';
+import { ShareButtons } from '@/components/ShareButtons';
 import { DispatchBody } from '@/components/DispatchBody';
 import { getSessionUser } from '@/lib/supabase-user';
 import { isOwnerEmail } from '@/lib/memberAccess';
@@ -64,6 +65,9 @@ export default async function AnalystPostPage({ params }: { params: Promise<{ sl
         {post.heroUrl && /^https:\/\//.test(post.heroUrl) && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={post.heroUrl} alt="" className="w-full rounded-sm border mb-8" style={{ borderColor: 'var(--border)' }} />
+        )}
+        {post.status === 'published' && (
+          <div className="mb-8"><ShareButtons slug={slug} headline={post.title} path={`/analyst-desk/${post.slug}`} label="Share this piece" noCard /></div>
         )}
         <DispatchBody blocks={blocks} />
         {author && (author.bio || author.showEmail) && (
