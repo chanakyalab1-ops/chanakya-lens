@@ -6,6 +6,7 @@ import NavDrawer from "@/components/NavDrawer";
 import { CompactCard, MobileRow } from "@/components/Feed";
 import { getAllStories } from "@/lib/stories";
 import { timelineMonths } from "@/lib/timeline";
+import { coCovered } from "@/lib/lensLinks";
 import { ALL_ENTITIES, coverageCounts, getLensEntity, isThinCountry, storiesFor, type LensKind } from "@/lib/lens";
 
 // 12 hours. Publishing, editing and unpublishing refresh the affected pages
@@ -43,6 +44,7 @@ export default async function LensEntityPage({ params }: { params: Promise<{ slu
   const coverage = coverageCounts(matched).slice(0, 8);
   const totalSources = coverage.reduce((n, [, c]) => n + c, 0);
   const months = matched.length >= 3 ? timelineMonths(matched) : [];
+  const often = coCovered(entity, matched);
   const related = (entity.related ?? []).map(getLensEntity).filter((e): e is NonNullable<typeof e> => !!e);
 
   return (
@@ -164,6 +166,18 @@ export default async function LensEntityPage({ params }: { params: Promise<{ slu
                       style={{ borderColor: "var(--border)", color: "var(--text-body)" }}
                     >
                       {r.name}
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+            {often.length > 0 && (
+              <section>
+                <h2 className="font-mono text-[0.6875rem] uppercase tracking-widest mb-2" style={{ color: "var(--text-on-ink-dim)" }}>Often in the same stories</h2>
+                <div className="flex flex-wrap gap-2">
+                  {often.map(({ entity: e, shared }) => (
+                    <Link key={e.slug} href={`/lens/${e.slug}`} className="font-mono text-[0.72rem] px-3 py-1.5 rounded-full border hover:opacity-80" style={{ borderColor: "var(--border)", color: "var(--text-body)" }}>
+                      {e.name} · {shared}
                     </Link>
                   ))}
                 </div>
