@@ -1,4 +1,5 @@
 ﻿"use client";
+import AskBox from "@/components/AskBox";
 import FollowingRow from "@/components/FollowingRow";
 import { questionFor } from "@/lib/homeQuestions";
 import { storyCoverage, coverageLabel } from "@/lib/coverageBar";
@@ -517,11 +518,12 @@ function QuestionRow({ weekly, analysis }: { weekly?: Record<string, number>; an
   return (
     <section className="mt-6" aria-labelledby="question-row">
       <div className="flex items-baseline justify-between gap-3 mb-2.5">
-        <h2 id="question-row" className="font-display font-bold text-xl">Ask the map</h2>
+        <h2 id="question-row" className="font-display font-bold text-xl">Ask the Lens</h2>
         <Link href="/map" className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-wide hover:opacity-80" style={{ color: "var(--brand-soft)" }}>
           Open the map →
         </Link>
       </div>
+      <AskBox />
       <div className="flex gap-3 overflow-x-auto snap-x scroll-pl-4 no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0 lg:grid lg:grid-cols-5">
         {SYSTEMS.map((e) => {
           const n = weekly?.[e.slug] ?? 0;
