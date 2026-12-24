@@ -123,6 +123,7 @@ export default function PrivacyPage() {
                 <><B>Google</B> provides the optional &ldquo;Sign in with Google&rdquo; feature.</>,
                 pay === "Razorpay" ? <><B>Razorpay</B> processes Lens+ payments on our behalf.</> : <><B>{pay}</B> processes Lens+ payments as seller of record, and collects tax and sends receipts.</>,
                 <><B>Anthropic</B> receives the question you type into Ask the Lens, with the stories it needs to answer it, to write the answer.</>,
+                <><B>Google (Gemini)</B> receives the question you type into the Ask the Lens box on the home page, with the parts of our own published material it needs to answer it. It does not receive your name or email address. Google may use questions sent through its free service to improve its products, so please do not include personal details. We record only that a question was asked, not its text.</>,
               ]}
             />
             <P>

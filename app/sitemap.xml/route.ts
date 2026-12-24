@@ -44,6 +44,11 @@ export async function GET() {
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://chanakyalens.com/map</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://chanakyalens.com/sources</loc>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
