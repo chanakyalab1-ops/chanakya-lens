@@ -5,11 +5,11 @@ import { supabaseServer } from '@/lib/supabase-server';
 import { getAllStories, getStoryBySlug } from '@/lib/stories';
 import { listPosts } from '@/lib/analystDesk';
 import { ALL_ENTITIES } from '@/lib/lens';
-import { ASK_GLOBAL_DAILY_LIMIT, cleanQuestion } from '@/lib/ask';
-import { FREE_ASK_DAILY_LIMIT, buildPrompt, citedDocs, deskDocs, hubDocs, scoreDocs, storyDocs, stripCitations, type AskDoc } from '@/lib/askDocs';
+import { ASK_GLOBAL_DAILY_LIMIT, cleanQuestion, parseVerdict, type Verdict } from '@/lib/ask';
+import { FREE_ASK_DAILY_LIMIT, buildCheckPromptDocs, buildPrompt, citedDocs, deskDocs, hubDocs, scoreDocs, storyDocs, stripCitations, type AskDoc } from '@/lib/askDocs';
 
 export type AskBoxResult =
-  | { ok: true; answer: string; sources: { title: string; href: string }[]; left: number }
+  | { ok: true; answer: string; sources: { title: string; href: string }[]; left: number; verdict?: Verdict }
   | { ok: false; error: string; needsLogin?: boolean };
 
 const dayAgo = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -19,17 +19,20 @@ const NOT_COVERED = 'Our coverage does not answer that yet.';
 // backgrounds, Analyst Desk pieces) using Gemini. Free accounts get a few a day,
 // and a site-wide cap keeps the free quota from running out. The question text is
 // not stored; only that a question was asked.
-export async function askEveryone(rawQuestion: string): Promise<AskBoxResult> {
+export async function askEveryone(rawQuestion: string, mode: 'ask' | 'check' = 'ask'): Promise<AskBoxResult> {
   const user = await getSessionUser();
   if (!user) return { ok: false, error: 'Sign in to ask a question. It is free.', needsLogin: true };
   const question = cleanQuestion(rawQuestion);
-  if (question.length < 8) return { ok: false, error: 'Ask a full question.' };
+  if (question.length < 8) return { ok: false, error: mode === 'check' ? 'Type the full claim.' : 'Ask a full question.' };
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return { ok: false, error: 'Ask the Lens is not set up.' };
 
   const [stories, posts] = await Promise.all([getAllStories(), listPosts({ status: 'published' })]);
   const docs = scoreDocs(question, [...storyDocs(stories), ...hubDocs(ALL_ENTITIES), ...deskDocs(posts)]);
-  if (docs.length === 0) return { ok: true, answer: NOT_COVERED, sources: [], left: -1 };
+  if (docs.length === 0) {
+    if (mode === 'check') return { ok: true, verdict: 'NOT COVERED', answer: 'We have not covered this, so we cannot confirm or deny it.', sources: [], left: -1 };
+    return { ok: true, answer: NOT_COVERED, sources: [], left: -1 };
+  }
 
   // Give the best story matches their full text, not just the summary.
   const rich: AskDoc[] = await Promise.all(
@@ -50,7 +53,7 @@ export async function askEveryone(rawQuestion: string): Promise<AskBoxResult> {
   if (used >= FREE_ASK_DAILY_LIMIT) return { ok: false, error: `You have used your ${FREE_ASK_DAILY_LIMIT} questions for today. Try again tomorrow.` };
   if ((all.count ?? 0) >= ASK_GLOBAL_DAILY_LIMIT) return { ok: false, error: 'Ask the Lens is busy today. Try again tomorrow.' };
 
-  const { system, user: prompt } = buildPrompt(question, rich);
+  const { system, user: prompt } = mode === 'check' ? buildCheckPromptDocs(question, rich) : buildPrompt(question, rich);
   let answer = '';
   try {
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent', {
@@ -59,7 +62,7 @@ export async function askEveryone(rawQuestion: string): Promise<AskBoxResult> {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 600 },
+        generationConfig: { temperature: 0.2, maxOutputTokens: mode === 'check' ? 450 : 600 },
       }),
     });
     if (res.status === 429) return { ok: false, error: 'Ask the Lens is busy right now. Try again in a few minutes.' };
@@ -73,5 +76,10 @@ export async function askEveryone(rawQuestion: string): Promise<AskBoxResult> {
 
   await db.from('ask_log').insert({ user_id: user.id });
   const sources = citedDocs(answer, rich).map((d) => ({ title: d.title, href: d.href }));
-  return { ok: true, answer: stripCitations(answer), sources, left: FREE_ASK_DAILY_LIMIT - used - 1 };
+  const left = FREE_ASK_DAILY_LIMIT - used - 1;
+  if (mode === 'check') {
+    const { verdict, text } = parseVerdict(answer);
+    return { ok: true, verdict, answer: stripCitations(text), sources, left };
+  }
+  return { ok: true, answer: stripCitations(answer), sources, left };
 }

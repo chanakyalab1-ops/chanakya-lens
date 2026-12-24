@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPrompt, citedDocs, deskDocs, hubDocs, scoreDocs, storyDocs, stripCitations } from "./askDocs";
+import { buildCheckPromptDocs, buildPrompt, citedDocs, deskDocs, hubDocs, scoreDocs, storyDocs, stripCitations } from "./askDocs";
 import { getLensEntity } from "./lens";
 import type { Story } from "./stories";
 
@@ -34,5 +34,12 @@ describe("askDocs", () => {
     const cited = citedDocs("Traffic slowed [story-a] and [hub-strait-of-hormuz]. Also [nope] [story-a]", hits);
     expect(cited.map((d) => d.id)).toEqual(["story-a", "hub-strait-of-hormuz"]);
     expect(stripCitations("Traffic slowed [story-a] a lot [hub-x].")).toBe("Traffic slowed a lot.");
+  });
+  it("builds a claim-check prompt with the verdict shape", () => {
+    const hits = scoreDocs("Hormuz oil prices", docs);
+    const { system, user } = buildCheckPromptDocs("Oil prices fell after Hormuz reopened", hits);
+    expect(system).toContain("SUPPORTED, CONTRADICTED, PARTLY, NOT COVERED");
+    expect(user).toContain("[story-a]");
+    expect(user.endsWith("Claim: Oil prices fell after Hormuz reopened")).toBe(true);
   });
 });
