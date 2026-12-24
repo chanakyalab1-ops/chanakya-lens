@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import type { AskBoxResult } from "@/app/ask/everyone";
+import { splitLeftOut } from "@/lib/askDocs";
 
 const EXAMPLES = ["What happens to oil if Hormuz closes?", "Why does Taiwan matter for chips?", "How does the Red Sea affect shipping?"];
 const CLAIMS = ["Most of the world's oil passes through Hormuz", "Taiwan makes most advanced chips", "The Suez Canal carries 12% of world trade"];
@@ -65,7 +66,15 @@ export default function AskBox() {
                   {VERDICT_LABEL[res.verdict]}
                 </div>
               )}
-              <p>{res.answer}</p>
+              {(() => {
+                const { main, leftOut } = splitLeftOut(res.answer);
+                return (
+                  <>
+                    <p>{main}</p>
+                    {leftOut && <p className="mt-2 text-[0.85rem]" style={{ color: "var(--text-on-ink-dim)" }}><strong>Left out:</strong> {leftOut}</p>}
+                  </>
+                );
+              })()}
               {res.sources.length > 0 && (
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {res.sources.map((s) => (

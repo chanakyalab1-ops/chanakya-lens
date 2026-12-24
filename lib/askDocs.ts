@@ -97,15 +97,26 @@ export function buildCheckPromptDocs(claim: string, docs: AskDoc[]): { system: s
 export function citedDocs(answer: string, provided: AskDoc[]): AskDoc[] {
   const by = new Map(provided.map((d) => [d.id, d]));
   const out: AskDoc[] = [];
-  for (const m of answer.matchAll(/\[([a-z0-9-]+)\]/g)) {
-    const d = by.get(m[1]);
-    if (d && !out.includes(d)) out.push(d);
+  // The model sometimes puts several ids in one bracket: [a, b, c].
+  for (const m of answer.matchAll(/\[([a-z0-9-]+(?:\s*,\s*[a-z0-9-]+)*)\]/g)) {
+    for (const id of m[1].split(/\s*,\s*/)) {
+      const d = by.get(id);
+      if (d && !out.includes(d)) out.push(d);
+    }
   }
   return out;
 }
 
 export function stripCitations(answer: string): string {
-  return answer.replace(/\s*\[[a-z0-9-]+\]/g, "").trim();
+  return answer.replace(/\s*\[[a-z0-9-]+(?:\s*,\s*[a-z0-9-]+)*\]/g, "").trim();
+}
+
+// Splits a trailing "Left out: ..." line from a check reply. Nothing is returned when there is nothing notable.
+export function splitLeftOut(text: string): { main: string; leftOut: string | null } {
+  const m = text.match(/^([\s\S]*?)\s*Left out:\s*([\s\S]*)$/i);
+  if (!m) return { main: text.trim(), leftOut: null };
+  const rest = m[2].trim().replace(/\.$/, "");
+  return { main: m[1].trim(), leftOut: !rest || /^nothing notable$/i.test(rest) ? null : rest };
 }
 
 // Free accounts: this many questions a day each. The site-wide cap is ASK_GLOBAL_DAILY_LIMIT in ./ask.
