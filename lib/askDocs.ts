@@ -120,4 +120,4 @@ export function splitLeftOut(text: string): { main: string; leftOut: string | nu
 }
 
 // Free accounts: this many questions a day each. The site-wide cap is ASK_GLOBAL_DAILY_LIMIT in ./ask.
-export const FREE_ASK_DAILY_LIMIT = 3;
+export const FREE_ASK_DAILY_LIMIT = 1;
