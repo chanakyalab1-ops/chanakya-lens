@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCheckPromptDocs, buildPrompt, citedDocs, deskDocs, hubDocs, scoreDocs, storyDocs, stripCitations } from "./askDocs";
+import { splitLeftOut, buildCheckPromptDocs, buildPrompt, citedDocs, deskDocs, hubDocs, scoreDocs, storyDocs, stripCitations } from "./askDocs";
 import { getLensEntity } from "./lens";
 import type { Story } from "./stories";
 
@@ -41,5 +41,13 @@ describe("askDocs", () => {
     expect(system).toContain("SUPPORTED, CONTRADICTED, PARTLY, NOT COVERED");
     expect(user).toContain("[story-a]");
     expect(user.endsWith("Claim: Oil prices fell after Hormuz reopened")).toBe(true);
+  });
+  it("handles several ids in one bracket and splits Left out", () => {
+    const hits = scoreDocs("Hormuz oil prices", docs);
+    expect(citedDocs("Slowed [story-a, hub-strait-of-hormuz] a lot.", hits).map((d) => d.id)).toEqual(["story-a", "hub-strait-of-hormuz"]);
+    expect(stripCitations("Slowed [story-a, hub-strait-of-hormuz] a lot.")).toBe("Slowed a lot.");
+    expect(splitLeftOut("Nothing says that. Left out: nothing notable")).toEqual({ main: "Nothing says that.", leftOut: null });
+    expect(splitLeftOut("It rose. Left out: the 2019 attacks.")).toEqual({ main: "It rose.", leftOut: "the 2019 attacks" });
+    expect(splitLeftOut("Plain answer")).toEqual({ main: "Plain answer", leftOut: null });
   });
 });
