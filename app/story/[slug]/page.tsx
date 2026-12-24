@@ -7,6 +7,7 @@ import NavDrawer from "@/components/NavDrawer";
 import { getStoryBySlug, getAllStories, ConfidenceLevel } from "@/lib/stories";
 import { formatStoryDate } from "@/lib/formatDate";
 import { PageViewBeacon } from "@/components/PageViewBeacon";
+import { normDomain } from "@/lib/sourceStats";
 import { ShareButtons } from "@/components/ShareButtons";
 import { SaveButton } from "@/components/SaveButton";
 import { EmailStoryButton } from "@/components/EmailStoryButton";
@@ -370,6 +371,17 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
             <div className="text-[0.78rem] mb-5" style={{ color: "var(--text-on-ink-dim)" }}>
               Every claim here traces back to reporting you can read yourself.
             </div>
+            {(() => {
+              const outlets = [...new Set(story.sources.map((x) => normDomain(x.domain)).filter(Boolean))].slice(0, 8);
+              return outlets.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 mb-4">
+                  <span className="font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--text-on-ink-dim)" }}>About these outlets</span>
+                  {outlets.map((d) => (
+                    <Link key={d} href={`/sources/${d}`} className="font-mono text-[0.6875rem] px-2 py-1 rounded border hover:opacity-80" style={{ borderColor: "var(--border)", color: "var(--brand-soft)" }}>{d}</Link>
+                  ))}
+                </div>
+              ) : null;
+            })()}
             {(() => {
               const groups = groupSources(story.sources);
               const row = (g: (typeof groups)[number], i: number) => (
