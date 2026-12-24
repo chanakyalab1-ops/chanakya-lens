@@ -1,4 +1,5 @@
 ﻿"use client";
+import { storyCoverage, coverageLabel } from "@/lib/coverageBar";
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import CaughtUp from "@/components/CaughtUp";
@@ -208,6 +209,22 @@ function ImpactDots({ story }: { story: Story }) {
   );
 }
 
+const barShade = ["var(--brand-soft)", "var(--text-on-ink-dim)", "var(--developing)", "var(--border)"];
+
+// A thin bar of which countries the reporting comes from. Hover for the split.
+function CoverageBar({ story }: { story: Story }) {
+  const c = storyCoverage(story);
+  if (!c) return null;
+  return (
+    <span className="flex items-center gap-1.5" title={coverageLabel(c)}>
+      <span className="flex h-1.5 w-12 overflow-hidden rounded-full gap-px" aria-hidden>
+        {c.parts.map((p, i) => <span key={p.country} style={{ width: `${p.pct}%`, background: barShade[i] ?? barShade[3] }} />)}
+      </span>
+      <span className="font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>{c.countries} countries</span>
+    </span>
+  );
+}
+
 function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
   return text.slice(0, max - 1).trimEnd() + "…";
@@ -342,6 +359,7 @@ export function CompactCard({ story }: { story: Story }) {
       {story.impactNodes && story.impactNodes.length > 0 && <ImpactChips nodes={story.impactNodes} />}
       <div className="flex items-center gap-2 pt-2 border-t" style={{ borderColor: "var(--border)" }}>
         <ImpactDots story={story} />
+        <CoverageBar story={story} />
         <span className="ml-auto font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>
           {formatStoryDate(story.publishedAt)}
         </span>
@@ -379,6 +397,7 @@ export function MobileRow({ story }: { story: Story }) {
         <h3 className="font-display font-bold text-[1.08rem] leading-[1.2] line-clamp-4">{story.headline}</h3>
         <div className="mt-auto pt-2 flex items-center gap-2">
           {story.impactNodes && story.impactNodes.length > 0 && <ImpactDots story={story} />}
+          <CoverageBar story={story} />
           <span className="font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>
             {formatStoryDate(story.publishedAt)}
           </span>
