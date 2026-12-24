@@ -33,7 +33,7 @@ export type PolarSubscription = {
   current_period_end?: string | null;
   cancel_at_period_end?: boolean;
   customer_id: string;
-  customer?: { id?: string; external_id?: string | null } | null;
+  customer?: { id?: string; external_id?: string | null; email?: string | null } | null;
 };
 
 // Polar statuses -> the values the rest of the site already understands.
