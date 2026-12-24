@@ -1,5 +1,6 @@
 'use server';
 
+import { geminiKey } from '@/lib/geminiKey';
 import { getSessionUser } from '@/lib/supabase-user';
 import { supabaseServer } from '@/lib/supabase-server';
 import { getAllStories, getStoryBySlug } from '@/lib/stories';
@@ -24,7 +25,7 @@ export async function askEveryone(rawQuestion: string, mode: 'ask' | 'check' = '
   if (!user) return { ok: false, error: 'Sign in to ask a question. It is free.', needsLogin: true };
   const question = cleanQuestion(rawQuestion);
   if (question.length < 8) return { ok: false, error: mode === 'check' ? 'Type the full claim.' : 'Ask a full question.' };
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = geminiKey();
   if (!apiKey) return { ok: false, error: 'Ask the Lens is not set up.' };
 
   const [stories, posts] = await Promise.all([getAllStories(), listPosts({ status: 'published' })]);

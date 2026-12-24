@@ -1,3 +1,4 @@
+import { geminiKey } from "@/lib/geminiKey";
 import { NextRequest, NextResponse } from "next/server";
 
 export const maxDuration = 60;
@@ -39,7 +40,7 @@ async function checkClaimWithGemini(claim: string): Promise<{
   // silently (see errored handling below), which is what caused every
   // quality_score to be 0 regardless of the actual story content.
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${process.env.GEMINI_API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey()}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -154,7 +155,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (results.length > 0 && evaluated.length === 0) {
-      await sendAlert("fact-check", `Draft ${draft.slug}: all ${results.length} Gemini calls errored -- check GEMINI_API_KEY and model name`);
+      await sendAlert("fact-check", `Draft ${draft.slug}: all ${results.length} Gemini calls errored -- check the Gemini key (GEMINI_API_KEY2 or GEMINI_API_KEY) and model name`);
     }
 
     await supabase
