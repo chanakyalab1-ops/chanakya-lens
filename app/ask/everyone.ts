@@ -62,14 +62,20 @@ export async function askEveryone(rawQuestion: string, mode: 'ask' | 'check' = '
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: mode === 'check' ? 450 : 600 },
+        generationConfig: { temperature: 0.2, maxOutputTokens: 1500 },
       }),
     });
     if (res.status === 429) return { ok: false, error: 'Ask the Lens is busy right now. Try again in a few minutes.' };
-    if (!res.ok) return { ok: false, error: 'Could not answer right now. Try again.' };
-    const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    if (!res.ok) {
+      // Shows in the Vercel logs only; never sent to the reader.
+      console.error('askEveryone: Gemini returned', res.status, (await res.text()).slice(0, 300));
+      return { ok: false, error: 'Could not answer right now. Try again.' };
+    }
+    const data = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[]; promptFeedback?: { blockReason?: string } };
     answer = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('').trim();
-  } catch {
+    if (!answer) console.error('askEveryone: empty Gemini answer', data.candidates?.[0]?.finishReason ?? 'no candidate', data.promptFeedback?.blockReason ?? '');
+  } catch (e) {
+    console.error('askEveryone: Gemini request failed', e instanceof Error ? e.message : e);
     return { ok: false, error: 'Could not answer right now. Try again.' };
   }
   if (!answer) return { ok: false, error: 'Could not answer right now. Try again.' };
