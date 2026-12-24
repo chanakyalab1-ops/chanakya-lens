@@ -14,6 +14,18 @@ import { useLensPlus } from "@/lib/useLensPlus";
 const ADMIN_EMAIL = "chanakya.lab1@gmail.com";
 const REGIONS = ["Asia", "Americas", "Europe", "Middle East", "Africa"];
 
+function DrawerHeading({ children }: { children: React.ReactNode }) {
+  return <div className="font-mono text-[0.6875rem] uppercase tracking-widest mb-4 pb-2 border-b" style={{ color: "var(--brand-soft)", borderColor: "var(--border)" }}>{children}</div>;
+}
+
+function DrawerLink({ href, onNav, children, prefetch, dim }: { href: string; onNav: () => void; children: React.ReactNode; prefetch?: boolean; dim?: boolean }) {
+  return (
+    <Link href={href} prefetch={prefetch} onClick={onNav} className="block text-sm hover:opacity-60" style={{ color: dim ? "var(--text-body)" : "var(--text-on-ink)" }}>
+      {children}
+    </Link>
+  );
+}
+
 export default function NavDrawer() {
   const [open, setOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -100,55 +112,47 @@ export default function NavDrawer() {
 
       {open && (
         <div
-          className="fixed left-0 right-0 top-[57px] md:top-[73px] z-30 border-b shadow-2xl max-h-[calc(100vh-57px)] overflow-y-auto"
+          className="fixed left-0 right-0 top-[57px] md:top-[73px] z-30 border-b shadow-2xl backdrop-blur-xl max-h-[calc(100vh-57px)] overflow-y-auto"
           style={{ background: "var(--overlay)", borderColor: "var(--border)" }}
         >
-          <div className="max-w-7xl mx-auto px-5 py-6 grid grid-cols-2 md:grid-cols-5 gap-6">
-            <div>
-              <div className="font-mono text-[0.6875rem] uppercase tracking-widest mb-4" style={{ color: "var(--brand-soft)" }}>Read</div>
-              <div className="space-y-3">
-                {tools && <Link href="/tools" onClick={() => setOpen(false)} className="block text-sm font-semibold hover:opacity-60" style={{ color: "var(--brand-soft)" }}>Your tools</Link>}
-                <Link prefetch={false} href="/" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Latest stories</Link>
-                <Link href="/today" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Today&apos;s Signal</Link>
-                <Link href="/off-lens" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Off-Lens</Link>
-                <Link href="/lens" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>The Lens</Link>
-                <Link href="/map" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Conflict map</Link>
+          <div className="max-w-7xl mx-auto px-5 py-6 grid grid-cols-2 md:grid-cols-[1.7fr_1fr_1fr_1.3fr] gap-x-8 gap-y-7">
+            <div className="col-span-2 md:col-span-1">
+              <DrawerHeading>Explore</DrawerHeading>
+              {tools && <Link href="/tools" onClick={() => setOpen(false)} className="block text-sm font-semibold hover:opacity-60 mb-3" style={{ color: "var(--brand-soft)" }}>Your tools</Link>}
+              <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+                <DrawerLink href="/" prefetch={false} onNav={() => setOpen(false)}>Latest stories</DrawerLink>
+                <DrawerLink href="/today" onNav={() => setOpen(false)}>Today&apos;s Signal</DrawerLink>
+                <DrawerLink href="/off-lens" onNav={() => setOpen(false)}>Off-Lens</DrawerLink>
+                <DrawerLink href="/lens" onNav={() => setOpen(false)}>The Lens</DrawerLink>
+                <DrawerLink href="/map" onNav={() => setOpen(false)}>Conflict map</DrawerLink>
+                <DrawerLink href="/analyst-desk" onNav={() => setOpen(false)}>The Analyst Desk</DrawerLink>
+                <DrawerLink href="/sources" onNav={() => setOpen(false)}>Our sources</DrawerLink>
+                <DrawerLink href="/digest" onNav={() => setOpen(false)}>Daily digest</DrawerLink>
                 <Link href={member ? "/tools" : "/membership"} onClick={() => setOpen(false)} className="md:hidden block text-sm font-semibold hover:opacity-60" style={{ color: "var(--accent-warm)" }}>Lens+</Link>
-                <Link href="/sources" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Our sources</Link>
-                <Link href="/analyst-desk" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>The Analyst Desk</Link>
-                <Link href="/digest" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Daily digest</Link>
               </div>
             </div>
             <div>
-              <div className="font-mono text-[0.6875rem] uppercase tracking-widest mb-4" style={{ color: "var(--brand-soft)" }}>Regions</div>
+              <DrawerHeading>Regions</DrawerHeading>
               <div className="space-y-3">
-                <Link prefetch={false} href="/regions" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>All regions</Link>
+                <DrawerLink href="/regions" prefetch={false} onNav={() => setOpen(false)}>All regions</DrawerLink>
                 {REGIONS.map((r) => (
-                  <Link key={r} href="/regions" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-body)" }}>{r}</Link>
+                  <DrawerLink key={r} href="/regions" onNav={() => setOpen(false)} dim>{r}</DrawerLink>
                 ))}
               </div>
             </div>
             <div>
-              <div className="font-mono text-[0.6875rem] uppercase tracking-widest mb-4" style={{ color: "var(--brand-soft)" }}>Follow</div>
+              <DrawerHeading>About</DrawerHeading>
               <div className="space-y-3">
-                <a href="https://www.instagram.com/chanakya.lab/" target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Instagram</a>
-                <a href="https://www.youtube.com/@Chanakya_lab" target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>YouTube</a>
-                <a href="https://www.facebook.com/share/1HntT8Xo6x/" target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Facebook</a>
-              </div>
-            </div>
-            <div>
-              <div className="font-mono text-[0.6875rem] uppercase tracking-widest mb-4" style={{ color: "var(--brand-soft)" }}>About</div>
-              <div className="space-y-3">
-                <Link href="/about" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Our approach</Link>
-                <Link href="/how-we-rate" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>How we rate this</Link>
-                <Link href="/feedback" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Feedback</Link>
-                <Link href="/privacy" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Privacy policy</Link>
-                <Link href="/terms" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Terms of service</Link>
+                <DrawerLink href="/about" onNav={() => setOpen(false)}>Our approach</DrawerLink>
+                <DrawerLink href="/how-we-rate" onNav={() => setOpen(false)}>How we rate this</DrawerLink>
+                <DrawerLink href="/feedback" onNav={() => setOpen(false)}>Feedback</DrawerLink>
+                <DrawerLink href="/privacy" onNav={() => setOpen(false)} dim>Privacy policy</DrawerLink>
+                <DrawerLink href="/terms" onNav={() => setOpen(false)} dim>Terms of service</DrawerLink>
                 {isAdmin && <Link href="/admin" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--brand-soft)" }}>Admin</Link>}
               </div>
             </div>
-            <div className="col-span-2 md:col-span-1 md:block">
-              <div className="font-mono text-[0.6875rem] uppercase tracking-widest mb-4" style={{ color: "var(--brand-soft)" }}>Stay ahead</div>
+            <div className="col-span-2 md:col-span-1">
+              <DrawerHeading>Stay ahead</DrawerHeading>
               {subStatus === "done" ? (
                 <p className="text-sm" style={{ color: "var(--brand-soft)" }}>You are on the list.</p>
               ) : (
@@ -156,7 +160,7 @@ export default function NavDrawer() {
                   <p className="text-[0.78rem] mb-1" style={{ color: "var(--text-on-ink-dim)" }}>Daily geopolitics digest, free.</p>
                   <input
                     type="email"
-            aria-label="Email address"
+                    aria-label="Email address"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -175,6 +179,16 @@ export default function NavDrawer() {
                   {subStatus === "error" && <p className="text-xs" style={{ color: "var(--developing)" }}>Something went wrong.</p>}
                 </form>
               )}
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[0.6875rem] uppercase tracking-widest mr-1" style={{ color: "var(--text-on-ink-dim)" }}>Follow us</span>
+                {[
+                  ["Instagram", "https://www.instagram.com/chanakya.lab/"],
+                  ["YouTube", "https://www.youtube.com/@Chanakya_lab"],
+                  ["Facebook", "https://www.facebook.com/share/1HntT8Xo6x/"],
+                ].map(([label, href]) => (
+                  <a key={label} href={href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="text-[0.78rem] px-3 py-1 rounded-full border hover:opacity-70" style={{ borderColor: "var(--border)", color: "var(--text-on-ink)" }}>{label}</a>
+                ))}
+              </div>
             </div>
           </div>
         </div>
