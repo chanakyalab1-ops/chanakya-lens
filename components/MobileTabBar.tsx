@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLensPlus } from "@/lib/useLensPlus";
 
 type IconProps = { active: boolean };
 
@@ -32,26 +31,25 @@ const GlobeIcon = ({ active }: IconProps) => (
 const EyeIcon = ({ active }: IconProps) => (
   <Icon active={active}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></Icon>
 );
-const PlusIcon = ({ active }: IconProps) => (
-  <Icon active={active}><circle cx="12" cy="12" r="9" /><path d="M12 8v8" /><path d="M8 12h8" /></Icon>
+const DeskIcon = ({ active }: IconProps) => (
+  <Icon active={active}><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13 7l4 4" /></Icon>
 );
 const UserIcon = ({ active }: IconProps) => (
   <Icon active={active}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></Icon>
 );
 
 const TABS = [
-  { href: "/", label: "Home", Icon: HomeIcon },
-  { href: "/regions", label: "Regions", Icon: GlobeIcon },
-  { href: "/off-lens", label: "Off-Lens", Icon: EyeIcon },
-  { href: "/membership", label: "Lens+", Icon: PlusIcon },
-  { href: "/account", label: "Account", Icon: UserIcon },
+  { href: "/", label: "Home", Icon: HomeIcon, also: ["/story"] },
+  { href: "/lens", label: "Lens", Icon: GlobeIcon, also: ["/map", "/regions"] },
+  { href: "/off-lens", label: "Off-Lens", Icon: EyeIcon, also: [] as string[] },
+  { href: "/analyst-desk", label: "Desk", Icon: DeskIcon, also: [] as string[] },
+  { href: "/account", label: "Account", Icon: UserIcon, also: ["/membership", "/tools", "/ask", "/monthly"] },
 ];
 
 // Ground News-style bottom navigation. Phones only -- desktop keeps the
 // top header + drawer.
 export default function MobileTabBar() {
   const pathname = usePathname();
-  const member = useLensPlus();
   return (
     <nav
       aria-label="Primary"
@@ -63,13 +61,8 @@ export default function MobileTabBar() {
       }}
     >
       <ul className="grid grid-cols-5">
-        {TABS.map(({ href: baseHref, label, Icon: TabIcon }) => {
-          const isPlus = label === "Lens+";
-          // The Lens+ tab is the home of the member tools; everyone else lands on the plans.
-          const href = isPlus && member ? "/tools" : baseHref;
-          const active = isPlus
-            ? ["/membership", "/tools", "/features", "/gift", "/monthly", "/ask", "/compare", "/redeem"].some((p) => pathname.startsWith(p))
-            : href === "/" ? pathname === "/" || pathname.startsWith("/story") : pathname.startsWith(href);
+        {TABS.map(({ href, label, Icon: TabIcon, also }) => {
+          const active = href === "/" ? pathname === "/" || also.some((p) => pathname.startsWith(p)) : [href, ...also].some((p) => pathname.startsWith(p));
           return (
             <li key={href}>
               <Link
@@ -77,7 +70,7 @@ export default function MobileTabBar() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className="flex flex-col items-center justify-center gap-0.5 py-2"
-                style={{ color: active ? "var(--brand-soft)" : isPlus ? "var(--accent-warm)" : "var(--text-on-ink-dim)" }}
+                style={{ color: active ? "var(--brand-soft)" : "var(--text-on-ink-dim)" }}
               >
                 <TabIcon active={active} />
                 <span className="text-[0.6875rem] font-medium tracking-wide">{label}</span>

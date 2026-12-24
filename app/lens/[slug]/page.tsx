@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import NavDrawer from "@/components/NavDrawer";
+import FollowButton from "@/components/FollowButton";
 import { CompactCard, MobileRow } from "@/components/Feed";
 import { getAllStories } from "@/lib/stories";
 import { timelineMonths } from "@/lib/timeline";
@@ -65,6 +66,7 @@ export default async function LensEntityPage({ params }: { params: Promise<{ slu
           {entity.tagline && (
             <p className="mt-3 text-base" style={{ color: "var(--text-body)" }}>{entity.tagline}</p>
           )}
+          <div className="mt-4"><FollowButton slug={entity.slug} name={entity.name} /></div>
         </header>
 
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:items-start">

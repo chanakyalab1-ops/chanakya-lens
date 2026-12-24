@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import { insertDigestSignup, readRefCookie } from "@/lib/referral";
+import FeatureBar from "@/components/FeatureBar";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotifyBell from "@/components/NotifyBell";
 import ThemeSegmentedControl from "@/components/ThemeSegmentedControl";
@@ -95,6 +96,7 @@ export default function NavDrawer() {
           </button>
         </div>
       </header>
+      <FeatureBar />
 
       {open && (
         <div
@@ -110,6 +112,8 @@ export default function NavDrawer() {
                 <Link href="/today" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Today&apos;s Signal</Link>
                 <Link href="/off-lens" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Off-Lens</Link>
                 <Link href="/lens" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>The Lens</Link>
+                <Link href="/map" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Conflict map</Link>
+                <Link href={member ? "/tools" : "/membership"} onClick={() => setOpen(false)} className="md:hidden block text-sm font-semibold hover:opacity-60" style={{ color: "var(--accent-warm)" }}>Lens+</Link>
                 <Link href="/sources" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Our sources</Link>
                 <Link href="/analyst-desk" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>The Analyst Desk</Link>
                 <Link href="/digest" onClick={() => setOpen(false)} className="block text-sm hover:opacity-60" style={{ color: "var(--text-on-ink)" }}>Daily digest</Link>

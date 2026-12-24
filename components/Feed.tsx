@@ -1,4 +1,6 @@
 ﻿"use client";
+import FollowingRow from "@/components/FollowingRow";
+import { questionFor } from "@/lib/homeQuestions";
 import { storyCoverage, coverageLabel } from "@/lib/coverageBar";
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
@@ -134,28 +136,6 @@ const EXPLORE: { href: string; label: string }[] = [
   { href: "/digest", label: "Daily digest" },
   { href: "/membership", label: "Lens+" },
 ];
-
-// Phones only: Off-Lens and The Analyst Desk as two swipeable cards right under the first stories.
-function FeatureCards({ analysis }: { analysis?: AnalysisItem[] }) {
-  const first = analysis?.[0];
-  const card = "snap-start shrink-0 w-[82%] rounded-sm border p-4 flex flex-col";
-  return (
-    <div className="lg:hidden mt-4 flex gap-3 overflow-x-auto snap-x scroll-pl-4 no-scrollbar -mx-4 px-4">
-      <Link href="/off-lens" className={card} style={{ borderColor: "var(--brand-soft)", background: "var(--surface-strong)" }}>
-        <Image src="/offlens-logo.svg" alt="Off-Lens" width={492} height={90} unoptimized className="logo-for-light h-auto w-full max-w-[170px] mb-2" />
-        <Image src="/offlens-logo-dark.svg" alt="Off-Lens" width={492} height={90} unoptimized className="logo-for-dark h-auto w-full max-w-[170px] mb-2" />
-        <span className="text-[0.84rem] leading-snug" style={{ color: "var(--text-body)" }}>Who is covering a story, from where, and who is not.</span>
-        <span className="mt-3 font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--text-on-ink-dim)" }}>See Off-Lens →</span>
-      </Link>
-      <Link href={first ? `/analyst-desk/${first.slug}` : "/analyst-desk"} className={card} style={{ borderColor: "var(--border)", background: "var(--ink-card)" }}>
-        <Image src="/analyst-desk-logo.png" alt="The Analyst Desk" width={1067} height={202} unoptimized className="logo-for-light h-auto w-full max-w-[170px] mb-2" />
-        <Image src="/analyst-desk-logo-dark.png" alt="The Analyst Desk" width={1067} height={202} unoptimized className="logo-for-dark h-auto w-full max-w-[170px] mb-2" />
-        <span className="text-[0.84rem] leading-snug" style={{ color: "var(--text-body)" }}>{first ? first.title : "Longer analysis from our analysts."}</span>
-        <span className="mt-3 font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--text-on-ink-dim)" }}>{first ? `${first.authorName} · read →` : "Read →"}</span>
-      </Link>
-    </div>
-  );
-}
 
 function OffLensBadge() {
   return (
@@ -528,40 +508,40 @@ function CategoryRail({
   );
 }
 
-// The Lens on the homepage: the five strategic systems, each a permanent page.
-// The count is the stories on it this past week, so the cards feel live.
-function LensBand({ weekly }: { weekly?: Record<string, number> }) {
+// One swipeable row that opens the site's main features: a question per
+// strategic system, then Off-Lens and the Analyst Desk. Replaces the separate
+// Lens band and feature cards so the home page gets one row, not two.
+function QuestionRow({ weekly, analysis }: { weekly?: Record<string, number>; analysis?: AnalysisItem[] }) {
+  const first = analysis?.[0];
+  const card = "snap-start shrink-0 w-[74%] sm:w-[44%] lg:w-auto flex flex-col rounded-sm border p-3.5 hover:opacity-90";
   return (
-    <section className="mt-6" aria-labelledby="lens-band">
+    <section className="mt-6" aria-labelledby="question-row">
       <div className="flex items-baseline justify-between gap-3 mb-2.5">
-        <div>
-          <h2 id="lens-band" className="font-display font-bold text-xl">The Lens</h2>
-          <p className="text-[0.78rem] mt-0.5" style={{ color: "var(--text-on-ink-dim)" }}>
-            The places, powers and supply chains behind the news.
-          </p>
-        </div>
-        <Link href="/lens" className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-wide hover:opacity-80" style={{ color: "var(--brand-soft)" }}>
-          See all →
+        <h2 id="question-row" className="font-display font-bold text-xl">Ask the map</h2>
+        <Link href="/map" className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-wide hover:opacity-80" style={{ color: "var(--brand-soft)" }}>
+          Open the map →
         </Link>
       </div>
-      <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5">
+      <div className="flex gap-3 overflow-x-auto snap-x scroll-pl-4 no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0 lg:grid lg:grid-cols-5">
         {SYSTEMS.map((e) => {
           const n = weekly?.[e.slug] ?? 0;
           return (
-            <Link
-              key={e.slug}
-              href={`/lens/${e.slug}`}
-              className="shrink-0 w-[62%] sm:w-[40%] md:w-auto flex flex-col rounded-sm border p-3.5 hover:opacity-90"
-              style={{ borderColor: "var(--border)", background: "var(--ink-card)" }}
-            >
-              <span className="font-display font-bold text-[1.05rem] leading-tight" style={{ color: "var(--text-on-ink)" }}>{e.name}</span>
-              <span className="text-[0.76rem] leading-snug mt-1.5 line-clamp-3" style={{ color: "var(--text-body)" }}>{e.tagline}</span>
+            <Link key={e.slug} href={`/lens/${e.slug}`} className={card} style={{ borderColor: "var(--border)", background: "var(--ink-card)" }}>
+              <span className="font-display font-bold text-[1.02rem] leading-tight" style={{ color: "var(--text-on-ink)" }}>{questionFor(e.slug, e.name)}</span>
               <span className="mt-auto pt-2.5 font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--brand-soft)" }}>
                 {n > 0 ? `${n} ${n === 1 ? "story" : "stories"} this week` : "Explore →"}
               </span>
             </Link>
           );
         })}
+        <Link href="/off-lens" className={`${card} lg:hidden`} style={{ borderColor: "var(--brand-soft)", background: "var(--surface-strong)" }}>
+          <span className="font-display font-bold text-[1.02rem] leading-tight" style={{ color: "var(--text-on-ink)" }}>Who is covering a story, and who is not?</span>
+          <span className="mt-auto pt-2.5 font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--brand-soft)" }}>Off-Lens →</span>
+        </Link>
+        <Link href={first ? `/analyst-desk/${first.slug}` : "/analyst-desk"} className={`${card} lg:hidden`} style={{ borderColor: "var(--border)", background: "var(--ink-card)" }}>
+          <span className="font-display font-bold text-[1.02rem] leading-tight" style={{ color: "var(--text-on-ink)" }}>{first ? first.title : "What do our analysts think?"}</span>
+          <span className="mt-auto pt-2.5 font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--brand-soft)" }}>{first ? `${first.authorName} · Analyst Desk →` : "Analyst Desk →"}</span>
+        </Link>
       </div>
     </section>
   );
@@ -850,9 +830,9 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
             </div>
           )}
 
+          {showRails && <QuestionRow weekly={lensWeek} analysis={analysis} />}
+          {showRails && <FollowingRow stories={stories} />}
           {showRails && blindSpots && <BlindSpots data={blindSpots} />}
-          {showRails && <LensBand weekly={lensWeek} />}
-          {showRails && <FeatureCards analysis={analysis} />}
 
           {showRails && restByCategory ? (
             <div className="mt-4">
