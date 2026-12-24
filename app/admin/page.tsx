@@ -31,6 +31,48 @@ async function MarketPanel() {
   return <MarketView checks={checks} />;
 }
 
+async function PaymentsPanel() {
+  const db = supabaseServer();
+  const [mem, ev] = await Promise.all([
+    db.from("memberships").select("status").limit(2000),
+    db.from("payment_events").select("at, type, outcome, note").order("at", { ascending: false }).limit(15),
+  ]);
+  const counts = new Map<string, number>();
+  for (const r of (mem.data ?? []) as { status: string }[]) counts.set(r.status, (counts.get(r.status) ?? 0) + 1);
+  const total = (mem.data ?? []).length;
+  const color = (o: string) => (o === "saved" ? "#2E8B57" : o === "failed" || o === "rejected" ? "#C0392B" : "var(--text-on-ink-dim)");
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-2 items-center">
+        <span className="font-semibold" style={{ color: "var(--text-on-ink)" }}>{mem.error ? "Memberships unreadable" : `${total} memberships`}</span>
+        {[...counts.entries()].map(([status, n]) => (
+          <span key={status} className="font-mono text-[0.72rem] px-2.5 py-1 rounded-full border" style={{ borderColor: "var(--border)", color: "var(--text-body)" }}>{status} {n}</span>
+        ))}
+      </div>
+      {ev.error ? (
+        <p className="text-[0.85rem]" style={{ color: "var(--text-on-ink-dim)" }}>The event log is not set up yet. Run supabase/payment-events.sql in the Supabase SQL editor, then recent payment events will show here.</p>
+      ) : (ev.data ?? []).length === 0 ? (
+        <p className="text-[0.85rem]" style={{ color: "var(--text-on-ink-dim)" }}>No payment events yet. After a test purchase, each event Polar sends appears here with what we did with it.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-[0.8rem]">
+            <tbody>
+              {(ev.data as { at: string; type: string; outcome: string; note: string | null }[]).map((e, i) => (
+                <tr key={i} className="border-b" style={{ borderColor: "var(--border)" }}>
+                  <td className="py-2 pr-3 font-mono whitespace-nowrap" style={{ color: "var(--text-on-ink-dim)" }}>{new Date(e.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td className="py-2 pr-3 font-mono" style={{ color: "var(--text-on-ink)" }}>{e.type}</td>
+                  <td className="py-2 pr-3 font-mono uppercase" style={{ color: color(e.outcome) }}>{e.outcome}</td>
+                  <td className="py-2" style={{ color: "var(--text-body)" }}>{e.note ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 async function VercelPanel() {
   return <VercelTrafficPanel t={await getVercelTraffic()} />;
 }
@@ -100,6 +142,7 @@ export default async function AdminPage() {
           { href: "#pipeline", label: "Pipeline", badge: o.pipeline.inReview },
           { href: "#traffic", label: "Traffic" },
           { href: "#market", label: "Market" },
+          { href: "#payments", label: "Payments" },
           { href: "#feedback", label: "Feedback", badge: o.feedbackCount },
         ]}
       />
@@ -124,6 +167,12 @@ export default async function AdminPage() {
       <Section id="market" title="Market ticker" hint="Live check calls the price sources right now. If a symbol fails here, that is the exact reason it is missing from the homepage ticker.">
         <Suspense fallback={<MarketSkeleton />}>
           <MarketPanel />
+        </Suspense>
+      </Section>
+
+      <Section id="payments" title="Payments" hint="Members by status, and the last payment events Polar sent with what we did with each: saved, skipped (first payment not complete), ignored (not a membership event), or failed. After a test purchase this shows whether it reached us.">
+        <Suspense fallback={<div className="h-24" />}>
+          <PaymentsPanel />
         </Suspense>
       </Section>
 
