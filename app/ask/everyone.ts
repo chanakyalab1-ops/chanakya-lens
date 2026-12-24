@@ -6,7 +6,8 @@ import { supabaseServer } from '@/lib/supabase-server';
 import { getAllStories, getStoryBySlug } from '@/lib/stories';
 import { listPosts } from '@/lib/analystDesk';
 import { ALL_ENTITIES } from '@/lib/lens';
-import { ASK_GLOBAL_DAILY_LIMIT, cleanQuestion, parseVerdict, type Verdict } from '@/lib/ask';
+import { paidAccess } from '@/lib/entitlements';
+import { ASK_DAILY_LIMIT, ASK_GLOBAL_DAILY_LIMIT, cleanQuestion, parseVerdict, type Verdict } from '@/lib/ask';
 import { FREE_ASK_DAILY_LIMIT, buildCheckPromptDocs, buildPrompt, citedDocs, deskDocs, hubDocs, scoreDocs, storyDocs, stripCitations, type AskDoc } from '@/lib/askDocs';
 
 export type AskBoxResult =
@@ -51,7 +52,10 @@ export async function askEveryone(rawQuestion: string, mode: 'ask' | 'check' = '
   ]);
   if (mine.error || all.error) return { ok: false, error: 'Ask the Lens is not ready yet.' };
   const used = mine.count ?? 0;
-  if (used >= FREE_ASK_DAILY_LIMIT) return { ok: false, error: `You have used your ${FREE_ASK_DAILY_LIMIT} questions for today. Try again tomorrow.` };
+  // Lens+ members (and the owner) get the larger daily allowance; everyone else gets one.
+  const access = await paidAccess(user);
+  const limit = access === 'allowed' ? ASK_DAILY_LIMIT : FREE_ASK_DAILY_LIMIT;
+  if (used >= limit) return { ok: false, error: `You have used your ${limit === 1 ? 'question' : `${limit} questions`} for today. Try again tomorrow.${access === 'locked' ? ' Lens+ members get more.' : ''}` };
   if ((all.count ?? 0) >= ASK_GLOBAL_DAILY_LIMIT) return { ok: false, error: 'Ask the Lens is busy today. Try again tomorrow.' };
 
   const { system, user: prompt } = mode === 'check' ? buildCheckPromptDocs(question, rich) : buildPrompt(question, rich);
@@ -83,7 +87,7 @@ export async function askEveryone(rawQuestion: string, mode: 'ask' | 'check' = '
 
   await db.from('ask_log').insert({ user_id: user.id });
   const sources = citedDocs(answer, rich).map((d) => ({ title: d.title, href: d.href }));
-  const left = FREE_ASK_DAILY_LIMIT - used - 1;
+  const left = limit - used - 1;
   if (mode === 'check') {
     const { verdict, text } = parseVerdict(answer);
     return { ok: true, verdict, answer: stripCitations(text), sources, left };
