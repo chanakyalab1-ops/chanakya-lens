@@ -93,7 +93,7 @@ export default function AskBox() {
         </div>
       )}
       <p className="mt-2.5 text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>
-        Answers and checks use only our own stories and analysis. &ldquo;Supported&rdquo; means our reporting says so, not that we verified it independently. Questions go to Google&apos;s Gemini; don&apos;t include personal details.
+        Answers and checks use only our own stories and analysis. &ldquo;Supported&rdquo; means our reporting says so, not that we verified it independently. Questions are processed by an AI service; don&apos;t include personal details.
       </p>
     </div>
   );
