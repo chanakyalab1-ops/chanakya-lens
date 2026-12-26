@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Interest, InterestKind } from "./interests";
-import { membershipVisibleTo } from "./memberAccess";
+import { isOwnerEmail, membershipVisibleTo } from "./memberAccess";
 import { isActiveMember } from "./membership";
 
 // Watchlists for digest subscribers who have an account and may use the feature:
@@ -28,6 +28,9 @@ export async function loadWatchlistsByEmail(supabase: SupabaseClient, emails: st
       const { data } = await supabase.from("memberships").select("user_id, status, current_period_end").in("user_id", ids);
       eligible = new Set(((data ?? []) as { user_id: string; status: string; current_period_end: string | null }[]).filter((m) => isActiveMember({ status: m.status, currentPeriodEnd: m.current_period_end })).map((m) => m.user_id));
     }
+
+    // The owner always counts as a member, with or without a subscription record.
+    for (const [email, id] of idByEmail) if (isOwnerEmail(email)) eligible.add(id);
 
     const { data: items } = await supabase.from("watchlist_items").select("user_id, kind, slug").in("user_id", [...eligible]);
     const byUser = new Map<string, Interest[]>();

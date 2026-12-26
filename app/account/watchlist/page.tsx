@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { membershipVisibleTo } from '@/lib/memberAccess';
+import { isOwnerEmail, membershipVisibleTo } from '@/lib/memberAccess';
 import NavDrawer from '@/components/NavDrawer';
 import { getSessionUser } from '@/lib/supabase-user';
 import { getUserInterests } from '@/lib/userInterests';
@@ -51,7 +51,7 @@ export default async function InterestsPage() {
           initial={interests.map((i) => `${i.kind}:${i.slug}`)}
           freeLimit={FREE_INTEREST_LIMIT}
           limitApplies={process.env.MEMBERSHIP_PUBLIC === 'true'}
-          isMember={isActiveMember(membership)}
+          isMember={isOwnerEmail(user.email) || isActiveMember(membership)}
         />
       </div>
     </>
