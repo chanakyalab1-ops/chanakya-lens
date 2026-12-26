@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getSessionUser } from '@/lib/supabase-user';
 import { supabaseServer } from '@/lib/supabase-server';
 import { canAddInterest, isValidInterest, type InterestKind } from '@/lib/interests';
-import { membershipVisibleTo } from '@/lib/memberAccess';
+import { isOwnerEmail, membershipVisibleTo } from '@/lib/memberAccess';
 import { getMembership, isActiveMember } from '@/lib/membership';
 
 export type ToggleResult =
@@ -34,7 +34,7 @@ export async function toggleInterest(kind: InterestKind, slug: string): Promise<
     return { ok: true, selected: false };
   }
 
-  const isMember = isActiveMember(await getMembership(user.id));
+  const isMember = isOwnerEmail(user.email) || isActiveMember(await getMembership(user.id));
   const membershipPublic = process.env.MEMBERSHIP_PUBLIC === 'true';
   if (!canAddInterest(rows.length, { isMember, membershipPublic })) {
     return { ok: false, error: 'You are following the free limit.', limit: true };
