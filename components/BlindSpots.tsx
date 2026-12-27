@@ -33,7 +33,7 @@ export default function BlindSpots({ data }: { data: Record<string, BlindSpot[]>
 
   return (
     <section aria-labelledby="blind-spots" className="mt-6 rounded-sm border p-4" style={{ borderColor: "var(--border)", background: "var(--surface-strong)" }}>
-      <h2 id="blind-spots" className="font-display font-bold text-lg" style={{ color: "var(--accent-warm)" }}>Your blind spots this week</h2>
+      <h2 id="blind-spots" className="font-display font-bold text-lg" style={{ color: "var(--accent-warm)" }}>Off-Lens: what your region missed this week</h2>
       <p className="text-[0.8rem] mt-1 mb-3" style={{ color: "var(--text-on-ink-dim)" }}>
         Pick where you read from. These stories were reported by several outlets, but none from there.
       </p>
