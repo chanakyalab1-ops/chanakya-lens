@@ -45,6 +45,10 @@ const COUNTRY_TO_REGION: Record<string, Region> = {
 // Every country name the region mapper knows -- also used to pick search terms from headlines.
 export const COUNTRY_NAMES = Object.keys(COUNTRY_TO_REGION);
 
+export function regionOfCountry(country: string): Region | null {
+  return COUNTRY_TO_REGION[country] ?? null;
+}
+
 export function regionFromCountryNames(countries: string[]): Region {
   const regions = new Set(
     countries.map((c) => COUNTRY_TO_REGION[c]).filter((r): r is Region => !!r)

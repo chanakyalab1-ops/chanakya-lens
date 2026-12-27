@@ -1,3 +1,4 @@
+import { storyCoverage, coverageLabel, coverageFinding } from "@/lib/coverageBar";
 import { notFound } from "next/navigation";
 import { relatedStories } from "@/lib/relatedStories";
 import Link from "next/link";
@@ -371,6 +372,19 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
             <div className="text-[0.78rem] mb-5" style={{ color: "var(--text-on-ink-dim)" }}>
               Every claim here traces back to reporting you can read yourself.
             </div>
+            {(() => {
+              const cov = storyCoverage(story);
+              if (!cov) return null;
+              const finding = coverageFinding(story);
+              const mapped = story.sources.filter((x) => x.sourceCountry).length;
+              return (
+                <p className="text-[0.8rem] mb-3" style={{ color: "var(--text-on-ink-dim)" }}>
+                  <span className="font-mono uppercase tracking-wide text-[0.6875rem]">Where the reporting comes from</span>{" "}
+                  {coverageLabel(cov)}. {story.sources.length} sources{mapped < story.sources.length ? `, ${mapped} with a known country` : ""}.
+                  {finding && <> <strong style={{ color: "var(--accent-warm)" }}>{finding.text}.</strong></>}
+                </p>
+              );
+            })()}
             {(() => {
               const outlets = [...new Set(story.sources.map((x) => normDomain(x.domain)).filter(Boolean))].slice(0, 8);
               return outlets.length > 0 ? (
