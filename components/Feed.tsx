@@ -2,7 +2,7 @@
 import AskBox from "@/components/AskBox";
 import FollowingRow from "@/components/FollowingRow";
 import { questionFor } from "@/lib/homeQuestions";
-import { storyCoverage, coverageLabel } from "@/lib/coverageBar";
+import { storyCoverage, coverageLabel, coverageFinding } from "@/lib/coverageBar";
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import CaughtUp from "@/components/CaughtUp";
@@ -196,12 +196,13 @@ const barShade = ["var(--brand-soft)", "var(--text-on-ink-dim)", "var(--developi
 function CoverageBar({ story }: { story: Story }) {
   const c = storyCoverage(story);
   if (!c) return null;
+  const finding = coverageFinding(story);
   return (
-    <span className="flex items-center gap-1.5" title={coverageLabel(c)}>
+    <span className="flex items-center gap-1.5 min-w-0" title={`${finding ? `${finding.text}. ` : ""}${coverageLabel(c)}`}>
       <span className="flex h-1.5 w-12 overflow-hidden rounded-full gap-px" aria-hidden>
         {c.parts.map((p, i) => <span key={p.country} style={{ width: `${p.pct}%`, background: barShade[i] ?? barShade[3] }} />)}
       </span>
-      <span className="font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>{c.countries} countries</span>
+      <span className="font-mono text-[0.6875rem] truncate" style={{ color: finding ? "var(--accent-warm)" : "var(--text-on-ink-dim)" }}>{finding ? finding.short : `${c.countries} countries`}</span>
     </span>
   );
 }

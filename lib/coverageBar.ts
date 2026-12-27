@@ -1,4 +1,5 @@
 import type { Story } from "./stories";
+import { regionOfCountry } from "./regions";
 
 export type CoverageShare = { country: string; pct: number };
 export type Coverage = { sources: number; countries: number; parts: CoverageShare[] };
@@ -24,4 +25,37 @@ export function storyCoverage(story: Pick<Story, "sources">, maxParts = 3): Cove
 
 export function coverageLabel(c: Coverage): string {
   return c.parts.map((p) => `${p.country} ${p.pct}%`).join(", ");
+}
+
+// text: the full sentence (story page). short: the same finding in few words (cards).
+export type CoverageFinding = { kind: "silent" | "lopsided"; text: string; short: string };
+
+const FROM: Record<string, string> = { "Middle East": "the Middle East", Americas: "the Americas" };
+
+// One plain sentence when the sourcing says something worth knowing, otherwise nothing.
+// Rules, first match wins, all counted on sources with a known country (5 or more of them):
+//   silent:   the story is about a country and none of the mapped sources are from it
+//   lopsided: 60% or more of the mapped sources are from one region
+// Counts only; it says where the reporting comes from, never whether it is right.
+export function coverageFinding(story: Pick<Story, "sources" | "subjectCountries">): CoverageFinding | null {
+  const sources = story.sources ?? [];
+  const mapped = sources.filter((s) => !!s.sourceCountry);
+  if (mapped.length < 5) return null;
+  const countries = new Set(mapped.map((s) => s.sourceCountry!.toLowerCase()));
+  if (countries.size < 2) return null;
+  const of = sources.length > mapped.length ? "mapped sources" : "sources";
+
+  for (const c of (story.subjectCountries ?? []).slice(0, 3)) {
+    if (!regionOfCountry(c)) continue;
+    if (!countries.has(c.toLowerCase())) return { kind: "silent", text: `None of the ${mapped.length} ${of} are from ${c}`, short: `No sources from ${c}` };
+  }
+
+  const byRegion = new Map<string, number>();
+  for (const s of mapped) {
+    const r = regionOfCountry(s.sourceCountry!);
+    if (r) byRegion.set(r, (byRegion.get(r) ?? 0) + 1);
+  }
+  const [region, n] = [...byRegion.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (region && n / mapped.length >= 0.6) return { kind: "lopsided", text: `${n} of ${mapped.length} ${of} are from ${FROM[region] ?? region}`, short: `${n} of ${mapped.length} from ${FROM[region] ?? region}` };
+  return null;
 }
