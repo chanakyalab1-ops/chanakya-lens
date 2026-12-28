@@ -29,7 +29,6 @@ import { seoTitle } from "@/lib/seo";
 import { getThread } from "@/lib/threads";
 import { whyItMatters } from "@/lib/whyItMatters";
 import ReadingProgress from "@/components/ReadingProgress";
-import { StoryRail } from "@/components/StoryRail";
 import { CoverageStrip } from "@/components/CoverageStrip";
 const tagColor: Record<ConfidenceLevel, string> = {
   direct: "var(--direct)",
@@ -329,8 +328,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
         </div>
 
         {/* RIGHT SIDEBAR */}
-        <aside className="contents md:block md:space-y-6 md:self-start md:sticky md:top-20 md:max-h-[calc(100vh-6rem)] md:overflow-y-auto no-scrollbar">
-        <StoryRail story={story} />
+        <aside className="contents md:block md:space-y-6 md:self-start">
 
         {story.hasVideo && (
           <div
@@ -387,7 +385,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
               const finding = coverageFinding(story);
               const mapped = story.sources.filter((x) => x.sourceCountry).length;
               return (
-                <p className="md:hidden text-[0.8rem] mb-3" style={{ color: "var(--text-on-ink-dim)" }}>
+                <p className="text-[0.8rem] mb-3" style={{ color: "var(--text-on-ink-dim)" }}>
                   <span className="font-mono uppercase tracking-wide text-[0.6875rem]">Where the reporting comes from</span>{" "}
                   {coverageLabel(cov)}. {story.sources.length} sources{mapped < story.sources.length ? `, ${mapped} with a known country` : ""}.
                   {finding && <> <strong style={{ color: "var(--accent-warm)" }}>{finding.text}.</strong></>}
