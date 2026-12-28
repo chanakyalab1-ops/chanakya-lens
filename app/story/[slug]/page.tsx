@@ -29,6 +29,7 @@ import { seoTitle } from "@/lib/seo";
 import { getThread } from "@/lib/threads";
 import { whyItMatters } from "@/lib/whyItMatters";
 import ReadingProgress from "@/components/ReadingProgress";
+import { CoverageStrip } from "@/components/CoverageStrip";
 const tagColor: Record<ConfidenceLevel, string> = {
   direct: "var(--direct)",
   likely: "var(--likely)",
@@ -359,13 +360,19 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
 
         </aside>
       </article>
+      {(() => {
+        const cov = storyCoverage(story);
+        if (!cov) return null;
+        const f = coverageFinding(story);
+        return <CoverageStrip parts={cov.parts} text={f ? f.short : coverageLabel(cov)} sources={story.sources?.length ?? 0} />;
+      })()}
 
       {/* Full width below grid — Impact, Sources, Related */}
       <div className="mt-8 md:mt-10 space-y-8 md:space-y-0 mx-auto md:grid md:grid-cols-[minmax(0,1fr)_380px] md:gap-12 md:items-start">
         
 
         {story.sources && story.sources.length > 0 && (
-          <section className="mt-9 md:mt-2 md:max-w-[42rem]">
+          <section id="sources" className="mt-9 md:mt-2 md:max-w-[42rem] scroll-mt-24">
             <h2 className="font-display font-bold uppercase tracking-wide text-lg mb-1" style={{ color: "var(--brand-soft)" }}>
               Sources
             </h2>
