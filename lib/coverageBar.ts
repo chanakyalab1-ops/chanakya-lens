@@ -47,7 +47,7 @@ export function coverageFinding(story: Pick<Story, "sources" | "subjectCountries
 
   for (const c of (story.subjectCountries ?? []).slice(0, 3)) {
     if (!regionOfCountry(c)) continue;
-    if (!countries.has(c.toLowerCase())) return { kind: "silent", text: `None of the ${mapped.length} ${of} are from ${c}`, short: `No sources from ${c}` };
+    if (!countries.has(c.toLowerCase())) return { kind: "silent", text: `None of the ${mapped.length} ${of} are from ${c}`, short: `${c} not in the sources` };
   }
 
   const byRegion = new Map<string, number>();
@@ -56,6 +56,6 @@ export function coverageFinding(story: Pick<Story, "sources" | "subjectCountries
     if (r) byRegion.set(r, (byRegion.get(r) ?? 0) + 1);
   }
   const [region, n] = [...byRegion.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
-  if (region && n / mapped.length >= 0.6) return { kind: "lopsided", text: `${n} of ${mapped.length} ${of} are from ${FROM[region] ?? region}`, short: `${n} of ${mapped.length} from ${FROM[region] ?? region}` };
+  if (region && n / mapped.length >= 0.6) return { kind: "lopsided", text: `${n} of ${mapped.length} ${of} are from ${FROM[region] ?? region}`, short: `${n} of ${mapped.length} sources from ${FROM[region] ?? region}` };
   return null;
 }

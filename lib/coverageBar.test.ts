@@ -29,7 +29,7 @@ describe("coverageFinding", () => {
   });
   it("silent: the story is about a country none of the sources are from", () => {
     const f = coverageFinding({ sources: list("India", "United Kingdom", "Germany", "France", "United States"), subjectCountries: ["Pakistan"] });
-    expect(f).toEqual({ kind: "silent", text: "None of the 5 sources are from Pakistan", short: "No sources from Pakistan" });
+    expect(f).toEqual({ kind: "silent", text: "None of the 5 sources are from Pakistan", short: "Pakistan not in the sources" });
   });
   it("says 'mapped sources' when some have no country", () => {
     const f = coverageFinding({ sources: [...list("India", "United Kingdom", "Germany", "France", "United States"), ...list(null, null)], subjectCountries: ["Pakistan"] });
@@ -43,12 +43,12 @@ describe("coverageFinding", () => {
   });
   it("lopsided: 60% or more from one region", () => {
     const f = coverageFinding({ sources: list("United Kingdom", "Germany", "France", "Italy", "Spain", "India", "United States"), subjectCountries: [] });
-    expect(f).toEqual({ kind: "lopsided", text: "5 of 7 sources are from Europe", short: "5 of 7 from Europe" });
+    expect(f).toEqual({ kind: "lopsided", text: "5 of 7 sources are from Europe", short: "5 of 7 sources from Europe" });
   });
   it("uses 'the Middle East' in the sentence", () => {
     const f = coverageFinding({ sources: list("Israel", "Iran", "Saudi Arabia", "Iraq", "Turkey", "India"), subjectCountries: [] });
     expect(f?.text).toBe("5 of 6 sources are from the Middle East");
-    expect(f?.short).toBe("5 of 6 from the Middle East");
+    expect(f?.short).toBe("5 of 6 sources from the Middle East");
   });
   it("a balanced spread says nothing", () => {
     expect(coverageFinding({ sources: list("India", "United Kingdom", "United States", "Israel", "Japan", "Brazil"), subjectCountries: [] })).toBeNull();
