@@ -29,6 +29,8 @@ import { seoTitle } from "@/lib/seo";
 import { getThread } from "@/lib/threads";
 import { whyItMatters } from "@/lib/whyItMatters";
 import ReadingProgress from "@/components/ReadingProgress";
+import { StoryRail } from "@/components/StoryRail";
+import { CoverageStrip } from "@/components/CoverageStrip";
 const tagColor: Record<ConfidenceLevel, string> = {
   direct: "var(--direct)",
   likely: "var(--likely)",
@@ -327,7 +329,8 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
         </div>
 
         {/* RIGHT SIDEBAR */}
-        <aside className="contents md:block md:space-y-6 md:self-start">
+        <aside className="contents md:block md:space-y-6 md:self-start md:sticky md:top-20 md:max-h-[calc(100vh-6rem)] md:overflow-y-auto no-scrollbar">
+        <StoryRail story={story} />
 
         {story.hasVideo && (
           <div
@@ -359,13 +362,19 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
 
         </aside>
       </article>
+      {(() => {
+        const cov = storyCoverage(story);
+        if (!cov) return null;
+        const f = coverageFinding(story);
+        return <CoverageStrip parts={cov.parts} text={f ? f.short : coverageLabel(cov)} sources={story.sources?.length ?? 0} />;
+      })()}
 
       {/* Full width below grid — Impact, Sources, Related */}
       <div className="mt-8 md:mt-10 space-y-8 md:space-y-0 mx-auto md:grid md:grid-cols-[minmax(0,1fr)_380px] md:gap-12 md:items-start">
         
 
         {story.sources && story.sources.length > 0 && (
-          <section className="mt-9 md:mt-2 md:max-w-[42rem]">
+          <section id="sources" className="mt-9 md:mt-2 md:max-w-[42rem] scroll-mt-24">
             <h2 className="font-display font-bold uppercase tracking-wide text-lg mb-1" style={{ color: "var(--brand-soft)" }}>
               Sources
             </h2>
@@ -378,7 +387,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
               const finding = coverageFinding(story);
               const mapped = story.sources.filter((x) => x.sourceCountry).length;
               return (
-                <p className="text-[0.8rem] mb-3" style={{ color: "var(--text-on-ink-dim)" }}>
+                <p className="md:hidden text-[0.8rem] mb-3" style={{ color: "var(--text-on-ink-dim)" }}>
                   <span className="font-mono uppercase tracking-wide text-[0.6875rem]">Where the reporting comes from</span>{" "}
                   {coverageLabel(cov)}. {story.sources.length} sources{mapped < story.sources.length ? `, ${mapped} with a known country` : ""}.
                   {finding && <> <strong style={{ color: "var(--accent-warm)" }}>{finding.text}.</strong></>}
