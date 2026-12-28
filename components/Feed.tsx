@@ -199,11 +199,24 @@ function CoverageBar({ story }: { story: Story }) {
   const finding = coverageFinding(story);
   return (
     <span className="flex items-center gap-1.5 min-w-0" title={`${finding ? `${finding.text}. ` : ""}${coverageLabel(c)}`}>
-      <span className="flex h-1.5 w-12 overflow-hidden rounded-full gap-px" aria-hidden>
+      <span className="flex h-1.5 w-12 overflow-hidden rounded-full gap-px shrink-0" aria-hidden>
         {c.parts.map((p, i) => <span key={p.country} style={{ width: `${p.pct}%`, background: barShade[i] ?? barShade[3] }} />)}
       </span>
-      <span className="font-mono text-[0.6875rem] truncate" style={{ color: finding ? "var(--accent-warm)" : "var(--text-on-ink-dim)" }}>{finding ? finding.short : `${c.countries} countries`}</span>
+      {/* With a finding, the words go on their own line below (CoverageFinding) so they are never cut off. */}
+      {!finding && <span className="font-mono text-[0.6875rem] truncate" style={{ color: "var(--text-on-ink-dim)" }}>{c.countries} countries</span>}
     </span>
+  );
+}
+
+// The plain-words finding, on its own line so the country name is always readable.
+function CoverageFinding({ story }: { story: Story }) {
+  if (!storyCoverage(story)) return null;
+  const finding = coverageFinding(story);
+  if (!finding) return null;
+  return (
+    <p className="mt-1.5 font-mono text-[0.6875rem] leading-snug" style={{ color: "var(--accent-warm)" }} title={finding.text}>
+      {finding.short}
+    </p>
   );
 }
 
@@ -339,12 +352,15 @@ export function CompactCard({ story }: { story: Story }) {
       <h3 className="font-display font-bold text-[0.98rem] leading-tight mb-2">{story.headline}</h3>
       {story.chanakyaAnalysis && <MoveLine analysis={story.chanakyaAnalysis} />}
       {story.impactNodes && story.impactNodes.length > 0 && <ImpactChips nodes={story.impactNodes} />}
-      <div className="flex items-center gap-2 pt-2 border-t" style={{ borderColor: "var(--border)" }}>
-        <ImpactDots story={story} />
-        <CoverageBar story={story} />
-        <span className="ml-auto font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>
-          {formatStoryDate(story.publishedAt)}
-        </span>
+      <div className="pt-2 border-t" style={{ borderColor: "var(--border)" }}>
+        <div className="flex items-center gap-2">
+          <ImpactDots story={story} />
+          <CoverageBar story={story} />
+          <span className="ml-auto font-mono text-[0.6875rem] whitespace-nowrap" style={{ color: "var(--text-on-ink-dim)" }}>
+            {formatStoryDate(story.publishedAt)}
+          </span>
+        </div>
+        <CoverageFinding story={story} />
       </div>
     </Link>
   );
@@ -377,12 +393,15 @@ export function MobileRow({ story }: { story: Story }) {
           )}
         </div>
         <h3 className="font-display font-bold text-[1.08rem] leading-[1.2] line-clamp-4">{story.headline}</h3>
-        <div className="mt-auto pt-2 flex items-center gap-2">
-          {story.impactNodes && story.impactNodes.length > 0 && <ImpactDots story={story} />}
-          <CoverageBar story={story} />
-          <span className="font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>
-            {formatStoryDate(story.publishedAt)}
-          </span>
+        <div className="mt-auto pt-2">
+          <div className="flex items-center gap-2">
+            {story.impactNodes && story.impactNodes.length > 0 && <ImpactDots story={story} />}
+            <CoverageBar story={story} />
+            <span className="font-mono text-[0.6875rem] whitespace-nowrap" style={{ color: "var(--text-on-ink-dim)" }}>
+              {formatStoryDate(story.publishedAt)}
+            </span>
+          </div>
+          <CoverageFinding story={story} />
         </div>
       </div>
       {story.imageUrl && (
