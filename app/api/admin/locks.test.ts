@@ -11,12 +11,15 @@ import { GET as backup } from "./backup/route";
 import { GET as creators } from "./creators/route";
 import { GET as groups } from "./groups/route";
 import { GET as waitlist } from "./waitlist/route";
+import { GET as modelTest } from "./model-test/route";
+import { NextRequest } from "next/server";
 
 const routes: [string, (req: Request) => Promise<Response>][] = [
   ["backup", () => backup()],
   ["creators", (r) => creators(r)],
   ["groups", () => groups()],
   ["waitlist", () => waitlist()],
+  ["model-test", () => modelTest(new NextRequest("http://x/api/admin/model-test"))],
 ];
 const req = new Request("http://x/api/admin/x");
 

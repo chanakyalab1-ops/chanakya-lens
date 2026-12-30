@@ -29,7 +29,7 @@ const CATEGORIES = [
   "Sports & Power",
 ];
 
-function buildSystemPrompt() {
+export function buildSystemPrompt() {
   const today = new Date().toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -93,7 +93,7 @@ After you finish researching, your FINAL message must contain NOTHING except the
 }`;
 }
 
-function buildUserPrompt(
+export function buildUserPrompt(
   articles: { title: string; domain: string; sourceCountry: string | null; url: string; summary?: string | null }[],
   gdeltArticles: GdeltArticle[] = [],
 ) {
@@ -139,7 +139,7 @@ export class DraftParseError extends Error {
   }
 }
 
-function tryParseJson(raw: string): GeneratedDraft {
+export function tryParseJson(raw: string): GeneratedDraft {
   const withoutFences = raw.replace(/```json|```/g, "").trim();
   const firstBrace = withoutFences.indexOf("{");
   const lastBrace = withoutFences.lastIndexOf("}");
@@ -169,7 +169,7 @@ function tryParseJson(raw: string): GeneratedDraft {
   }
 }
 
-function cleanParsedDraft(parsed: GeneratedDraft): GeneratedDraft {
+export function cleanParsedDraft(parsed: GeneratedDraft): GeneratedDraft {
   if (!Array.isArray(parsed.subjectCountries)) {
     parsed.subjectCountries = [];
   }
