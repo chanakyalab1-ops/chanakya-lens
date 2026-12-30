@@ -12,6 +12,7 @@ import { GET as creators } from "./creators/route";
 import { GET as groups } from "./groups/route";
 import { GET as waitlist } from "./waitlist/route";
 import { GET as modelTest } from "./model-test/route";
+import { GET as geminiCheck } from "./gemini-check/route";
 import { NextRequest } from "next/server";
 
 const routes: [string, (req: Request) => Promise<Response>][] = [
@@ -19,6 +20,7 @@ const routes: [string, (req: Request) => Promise<Response>][] = [
   ["creators", (r) => creators(r)],
   ["groups", () => groups()],
   ["waitlist", () => waitlist()],
+  ["gemini-check", () => geminiCheck()],
   ["model-test", () => modelTest(new NextRequest("http://x/api/admin/model-test"))],
 ];
 const req = new Request("http://x/api/admin/x");
