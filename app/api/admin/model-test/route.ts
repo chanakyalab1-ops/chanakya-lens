@@ -1,0 +1,133 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/supabase-user";
+import { isOwnerEmail } from "@/lib/memberAccess";
+import { supabaseServer } from "@/lib/supabase-server";
+import { geminiKey } from "@/lib/geminiKey";
+import { fetchGdeltCoverage } from "@/lib/gdelt";
+import { buildSystemPrompt, buildUserPrompt, tryParseJson, cleanParsedDraft, type GeneratedDraft } from "@/lib/anthropic-server";
+import { checkDraft, type DraftReport } from "@/lib/draftCheck";
+
+// Owner-only test: re-draft some recent stories with Gemini, using the same
+// prompt and the same source articles the live Haiku pipeline used, and show
+// the two drafts side by side. Read-only: nothing is saved or published, and
+// no Anthropic call is made. Uses only the Gemini key already on the site.
+//   /api/admin/model-test?n=5&model=gemini-flash-latest
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+type Row = {
+  slug: string; category: string | null; status: string | null; headline: string; dek: string | null; body: string;
+  impact_nodes: GeneratedDraft["impactNodes"] | null; chanakya_analysis: string | null; off_lens: string | null;
+  subject_countries: string[] | null; articles: { candidate_id: string }[] | null;
+};
+type Cand = { id: string; url: string; title: string | null; source_country: string | null; domain: string; summary: string | null };
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+function rowToDraft(r: Row): GeneratedDraft {
+  return {
+    headline: r.headline, dek: r.dek ?? "", body: r.body, category: r.category ?? "", readTime: "", statusTag: (r.status as GeneratedDraft["statusTag"]) ?? null,
+    impactNodes: r.impact_nodes ?? [], chanakyaAnalysis: r.chanakya_analysis, offLens: r.off_lens, subjectCountries: r.subject_countries ?? [],
+  } as GeneratedDraft;
+}
+
+async function geminiDraft(model: string, key: string, system: string, user: string, grounded: boolean): Promise<{ draft: GeneratedDraft | null; error?: string; secs: number }> {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: user }] }],
+        generationConfig: { temperature: 0.3, maxOutputTokens: 8000 },
+        ...(grounded ? { tools: [{ googleSearch: {} }] } : {}),
+      }),
+    });
+    const secs = Math.round((Date.now() - t0) / 100) / 10;
+    if (!res.ok) return { draft: null, error: `HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`, secs };
+    const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+    if (!text) return { draft: null, error: "empty answer", secs };
+    return { draft: cleanParsedDraft(tryParseJson(text)), secs };
+  } catch (e) {
+    return { draft: null, error: e instanceof Error ? e.message.slice(0, 200) : "failed", secs: Math.round((Date.now() - t0) / 100) / 10 };
+  }
+}
+
+function card(title: string, d: GeneratedDraft | null, rep: DraftReport, extra = ""): string {
+  if (!d) return `<div class="c"><h3>${title}</h3><p class="bad">${esc(extra || "no draft")}</p></div>`;
+  const nodes = (d.impactNodes ?? []).map((n) => `<li><b>${esc(n.confidence)}</b> ${esc(n.audience)}: ${esc(n.mechanism)}</li>`).join("");
+  return `<div class="c"><h3>${title}${extra ? ` <small>${esc(extra)}</small>` : ""}</h3>
+<p class="m">${esc(d.category)} · ${rep.bodyWords} words · ${rep.impactNodes} impact nodes · Move ${rep.hasMove ? "yes" : "no"} · Off-Lens ${rep.hasOffLens ? "yes" : "no"}</p>
+${rep.problems.length ? `<p class="bad">Rule problems: ${rep.problems.map(esc).join("; ")}</p>` : `<p class="good">No rule problems</p>`}
+<h4>${esc(d.headline)}</h4><p><i>${esc(d.dek ?? "")}</i></p><p>${esc(d.body).replace(/\n+/g, "</p><p>")}</p>
+<ul>${nodes}</ul>${d.chanakyaAnalysis ? `<p><b>Move:</b> ${esc(d.chanakyaAnalysis)}</p>` : ""}${d.offLens ? `<p><b>Off-Lens:</b> ${esc(d.offLens)}</p>` : ""}</div>`;
+}
+
+export async function GET(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user || !isOwnerEmail(user.email)) return new NextResponse("Not found", { status: 404 });
+  const key = geminiKey();
+  if (!key) return new NextResponse("No Gemini key set on this deployment.", { status: 500 });
+
+  const n = Math.min(8, Math.max(1, Number(req.nextUrl.searchParams.get("n")) || 5));
+  const model = (req.nextUrl.searchParams.get("model") ?? "gemini-flash-latest").replace(/[^a-z0-9.\-]/gi, "");
+  const grounded = req.nextUrl.searchParams.get("search") !== "off";
+
+  const db = supabaseServer();
+  const { data: rows, error } = await db
+    .from("story_drafts")
+    .select("slug, category, status, headline, dek, body, impact_nodes, chanakya_analysis, off_lens, subject_countries, articles")
+    .not("articles", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(n * 3);
+  if (error) return new NextResponse(`Could not read drafts: ${error.message}`, { status: 500 });
+
+  const picked = ((rows ?? []) as Row[]).filter((r) => (r.articles ?? []).length > 0 && r.body).slice(0, n);
+  const ids = [...new Set(picked.flatMap((r) => (r.articles ?? []).map((a) => a.candidate_id)))];
+  const { data: cands } = await db.from("story_candidates").select("id, url, title, source_country, domain, summary").in("id", ids);
+  const byId = new Map(((cands ?? []) as Cand[]).map((c) => [c.id, c]));
+
+  const system = buildSystemPrompt().replace(/You have a web_search tool\./g, "You have a web search tool.");
+  const results: string[] = [];
+  let ok = 0, parsed = 0, clean = 0, totalSecs = 0;
+  const haikuReports: DraftReport[] = [], gemReports: DraftReport[] = [];
+
+  for (let i = 0; i < picked.length; i += 2) {
+    const batch = picked.slice(i, i + 2);
+    const outs = await Promise.all(batch.map(async (r) => {
+      const arts = (r.articles ?? []).map((a) => byId.get(a.candidate_id)).filter((c): c is Cand => !!c)
+        .map((c) => ({ title: c.title ?? "", domain: c.domain, sourceCountry: c.source_country, url: c.url, summary: c.summary }));
+      if (arts.length === 0) return { r, g: null as null | Awaited<ReturnType<typeof geminiDraft>> };
+      const gdelt = await fetchGdeltCoverage(arts[0].title).catch(() => []);
+      return { r, g: await geminiDraft(model, key, system, buildUserPrompt(arts, gdelt), grounded) };
+    }));
+    for (const { r, g } of outs) {
+      const hRep = checkDraft(rowToDraft(r));
+      haikuReports.push(hRep);
+      if (!g) { results.push(`<h2>${esc(r.headline)}</h2><p class="bad">Source articles are gone, skipped.</p>`); continue; }
+      const gRep = checkDraft(g.draft);
+      gemReports.push(gRep);
+      ok++; totalSecs += g.secs;
+      if (g.draft) parsed++;
+      if (g.draft && gRep.problems.length === 0) clean++;
+      results.push(`<h2>${esc(r.headline)}</h2><div class="row">${card("Haiku (live)", rowToDraft(r), hRep)}${card(`Gemini (${esc(model)})`, g.draft, gRep, g.error ?? `${g.secs}s`)}</div>`);
+    }
+  }
+
+  const avg = (xs: DraftReport[], f: (r: DraftReport) => number) => (xs.length ? (xs.reduce((a, r) => a + f(r), 0) / xs.length).toFixed(1) : "-");
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Model test</title>
+<style>body{font:15px/1.5 system-ui;margin:20px;background:#f6f7fb;color:#111a2e}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:800px){.row{grid-template-columns:1fr}}
+.c{background:#fff;border:1px solid #dfe3ec;padding:12px 14px;border-radius:4px}.m{color:#6b7690;font-size:12px}.bad{color:#c0392b}.good{color:#1f8f56}small{font-weight:400;color:#6b7690}h2{margin:26px 0 8px;font-size:18px}h3{margin:0 0 4px}h4{margin:8px 0 2px}table{border-collapse:collapse;background:#fff}td,th{border:1px solid #dfe3ec;padding:5px 10px;text-align:left}</style>
+<h1>Gemini vs Haiku: story drafting test</h1>
+<p>Read-only. Nothing saved or published. Same prompt, same source articles. Google search ${grounded ? "on" : "off"}. Gemini model: <b>${esc(model)}</b>.</p>
+<table><tr><th></th><th>Haiku (live)</th><th>Gemini</th></tr>
+<tr><td>Drafts that parsed</td><td>${haikuReports.filter((r) => r.ok).length}/${haikuReports.length}</td><td>${parsed}/${ok}</td></tr>
+<tr><td>Drafts with zero rule problems</td><td>${haikuReports.filter((r) => r.ok && r.problems.length === 0).length}/${haikuReports.length}</td><td>${clean}/${ok}</td></tr>
+<tr><td>Avg body words</td><td>${avg(haikuReports, (r) => r.bodyWords)}</td><td>${avg(gemReports, (r) => r.bodyWords)}</td></tr>
+<tr><td>Avg impact nodes</td><td>${avg(haikuReports, (r) => r.impactNodes)}</td><td>${avg(gemReports, (r) => r.impactNodes)}</td></tr>
+<tr><td>Avg seconds per draft</td><td>(batch)</td><td>${ok ? (totalSecs / ok).toFixed(1) : "-"}</td></tr></table>
+<p>The numbers only check format and the prompt's rules. Facts and tone need your eyes: read the pairs below.</p>${results.join("")}`;
+  return new NextResponse(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
