@@ -5,20 +5,20 @@
 import { tokenize, type Candidate, type ClusterSuggestion } from "./clustering";
 
 type Row = Candidate & { summary?: string | null };
-type Vec = Map<string, number>;
+export type Vec = Map<string, number>;
 
 const MIN_MATCH = 0.3;
 const MAX_HOURS_APART = 72;
 
 const stem = (t: string) => (t.length > 4 ? t.replace(/(ings?|ed|es|s)$/, "") : t);
-const words = (s: string | null | undefined) => [...tokenize(s)].map(stem);
+export const stripTokens = (s: string | null | undefined) => [...tokenize(s)].map(stem);
 
 // Rare words (a name, a place) say far more about an event than common ones.
 export function vectors(rows: Row[]): Map<string, Vec> {
   const raw = rows.map((r) => {
     const v: Vec = new Map();
-    for (const w of words((r.summary ?? "").slice(0, 300))) v.set(w, 1);
-    for (const w of words(r.title)) v.set(w, 2);
+    for (const w of stripTokens((r.summary ?? "").slice(0, 300))) v.set(w, 1);
+    for (const w of stripTokens(r.title)) v.set(w, 2);
     return v;
   });
   const df = new Map<string, number>();

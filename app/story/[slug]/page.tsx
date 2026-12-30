@@ -30,6 +30,7 @@ import { getThread } from "@/lib/threads";
 import { whyItMatters } from "@/lib/whyItMatters";
 import ReadingProgress from "@/components/ReadingProgress";
 import { CoverageStrip } from "@/components/CoverageStrip";
+import { WideCoverage } from "@/components/WideCoverage";
 const tagColor: Record<ConfidenceLevel, string> = {
   direct: "var(--direct)",
   likely: "var(--likely)",
@@ -349,7 +350,6 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
         {/* On a phone the article comes first; Off-Lens follows it instead of filling the first screen. */}
         <div className="max-md:order-3">
         <OffLensSection
-          headline={story.headline}
           sources={story.sources}
           subjectCountries={story.subjectCountries}
           offLens={story.offLens ?? undefined}
@@ -364,7 +364,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
         const cov = storyCoverage(story);
         if (!cov) return null;
         const f = coverageFinding(story);
-        return <CoverageStrip parts={cov.parts} text={f ? f.short : coverageLabel(cov)} sources={story.sources?.length ?? 0} />;
+        return <CoverageStrip parts={cov.parts} text={f ? f.short : coverageLabel(cov)} sources={story.sources?.length ?? 0} outlets={story.coverage?.outlets} />;
       })()}
 
       {/* Full width below grid — Impact, Sources, Related */}
@@ -460,6 +460,8 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
             })()}
           </section>
         )}
+
+        {story.coverage && <WideCoverage coverage={story.coverage} />}
 
         {hubs.length > 0 && (
           <section className="mt-10 md:mt-2 md:max-w-[42rem]">

@@ -1,4 +1,5 @@
-﻿import { unstable_cache } from "next/cache";
+import type { StoryCoverage } from "./coverageSummary";
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { supabase } from "./supabase";
 import { articleHost, resolveSourceCountry } from "./outletCountries";
@@ -35,6 +36,7 @@ export type Story = {
   chanakyaAnalysis?: string;
   offLens?: string;
   offLensCountries?: Record<string, number>;
+  coverage?: StoryCoverage; // story page only: too big for the list
   subjectCountries?: string[];
   imageUrl?: string;
   publishedAt: string; // ISO timestamp from stories.created_at
@@ -56,6 +58,7 @@ type StoryRow = {
   chanakya_analysis: string | null;
   off_lens: string | null;
   off_lens_countries: Record<string, number> | null;
+  coverage?: StoryCoverage | null;
   subject_countries: string[] | null;
   image_url: string | null;
   created_at: string;
@@ -79,6 +82,7 @@ function mapRow(row: StoryRow): Story {
     chanakyaAnalysis: row.chanakya_analysis ?? undefined,
     offLens: row.off_lens ?? undefined,
     offLensCountries: row.off_lens_countries ?? undefined,
+    ...(row.coverage?.items?.length ? { coverage: row.coverage } : {}),
     subjectCountries: row.subject_countries && row.subject_countries.length > 0 ? row.subject_countries : undefined,
     imageUrl: row.image_url ?? undefined,
     publishedAt: row.created_at,
