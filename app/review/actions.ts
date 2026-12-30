@@ -6,7 +6,9 @@ import { resetStoriesMemo } from '@/lib/stories';
 import { after } from 'next/server';
 import { supabaseServer } from '@/lib/supabase-server';
 import { slugify } from '@/lib/slug';
-import { generateStoryDraft } from '@/lib/anthropic-server';
+import { draftSetup, generateStoryDraft } from '@/lib/anthropic-server';
+import { researchStory } from '@/lib/research';
+import { loadPastStories } from '@/lib/pastStories';
 import { selectImageForStory } from '@/lib/imageSelection';
 import { notifyForStory } from '@/lib/push';
 import { resolveThreadRoot } from '@/lib/threadRules';
@@ -392,15 +394,15 @@ export async function generateDraft(candidateIds: string[]): Promise<ActionResul
       throw new Error(`Failed to load candidates: ${candidatesError?.message}`);
     }
 
-    const generated = await generateStoryDraft({
-      articles: candidateRows.map((c) => ({
-        title: c.title,
-        domain: c.domain,
-        sourceCountry: c.source_country,
-        url: c.url,
-        summary: c.summary,
-      })),
-    });
+    const articles = candidateRows.map((c) => ({
+      title: c.title ?? '',
+      domain: c.domain,
+      sourceCountry: c.source_country,
+      url: c.url,
+      summary: c.summary,
+    }));
+    const research = draftSetup().maxSearches === null ? null : await researchStory(articles, await loadPastStories(supabase));
+    const generated = await generateStoryDraft({ articles, research });
 
     const baseSlug = slugify(generated.headline);
     if (!baseSlug) throw new Error('Generated headline was empty.');

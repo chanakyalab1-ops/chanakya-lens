@@ -1,4 +1,5 @@
 ﻿import { fetchGdeltCoverage, groupByCountry, countByCountry, type GdeltArticle } from "./gdelt";
+import { NO_RESEARCH, researchBlock, type Research } from "./research";
 
 export type GeneratedImpactNode = {
   audience: string;
@@ -29,7 +30,33 @@ const CATEGORIES = [
   "Sports & Power",
 ];
 
-export function buildSystemPrompt() {
+type SourceArticle = { title: string; domain: string; sourceCountry: string | null; url: string; summary?: string | null };
+
+// Research first: the site reads what it can for free (lib/research.ts), then
+// the model gets a small, enforced number of paid searches. Off unless
+// DRAFT_MODE=research, so switching it on or back is a Vercel setting.
+export type DraftSetup = { model: string; maxSearches: number | null };
+
+export const OLD_SETUP: DraftSetup = { model: "claude-haiku-4-5-20251001", maxSearches: null };
+
+export function researchSetup(maxSearches = 3): DraftSetup {
+  return { model: "claude-haiku-5-5", maxSearches: Math.min(5, Math.max(1, Math.floor(maxSearches) || 3)) };
+}
+
+export function draftSetup(env: Record<string, string | undefined> = process.env): DraftSetup {
+  return env.DRAFT_MODE === "research" ? researchSetup(Number(env.DRAFT_MAX_SEARCHES ?? 3)) : OLD_SETUP;
+}
+
+const OPEN_RESEARCH = `You have a web_search tool. You are given source article titles, domains, URLs and, where the outlet's feed provided one, a short feed summary, but NOT the full article text. The feed summaries are a starting point, not enough on their own: use web_search to confirm the facts and fill what they leave out. A search or two is usually enough when the summaries already agree on the basics; search more only when they are thin or conflict. Do not draft from the headline alone. Ground every factual claim in what you actually find through search, not what seems plausible.`;
+
+function researchProcess(maxSearches: number): string {
+  return `You are given the source articles' titles, outlets and URLs, a short feed summary where there is one, and often <research_notes> with the text of some of the articles. Start from those notes. You also have a web_search tool with a hard limit of ${maxSearches} searches for this story, so spend them where they matter most:
+- first, the latest state of the story and the central fact, if the notes do not already have it from two independent outlets;
+- then a key number, name or date that is missing, or a point where the notes conflict.
+Search for specific things, not the headline again. If the notes already cover the story well, use fewer searches. If there are no notes, use the full limit. Ground every factual claim in the notes or in what your searches return, not in what seems plausible. Attribute a claim that only one side makes to that side.`;
+}
+
+export function buildSystemPrompt(maxSearches: number | null = null) {
   const today = new Date().toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -56,7 +83,7 @@ You draft content for Chanakya Lens, a geopolitical news analysis platform. Ever
 5. subjectCountries -- the country or countries this story is substantively ABOUT, not the countries of the outlets reporting it. A story about Morocco covered by a Spanish outlet is about Morocco (and possibly Spain, if Spain is also a real party to the events, e.g. Ceuta). List 1-3 country names, using standard English names (e.g. "United States", "South Korea", "United Kingdom"). This drives regional categorization, so get it right based on what the story is actually about, not who wrote about it.
 
 RESEARCH PROCESS -- this is critical:
-You have a web_search tool. You are given source article titles, domains, URLs and, where the outlet's feed provided one, a short feed summary, but NOT the full article text. The feed summaries are a starting point, not enough on their own: use web_search to confirm the facts and fill what they leave out. A search or two is usually enough when the summaries already agree on the basics; search more only when they are thin or conflict. Do not draft from the headline alone. Ground every factual claim in what you actually find through search, not what seems plausible.
+${maxSearches === null ? OPEN_RESEARCH : researchProcess(maxSearches)}
 
 If your searches don't turn up enough real detail to confidently write a substantive brief, say so -- write a shorter, more conservative body rather than filling gaps with plausible-sounding guesses about the current state of the situation (military activity, policy status, negotiations, etc).
 
@@ -96,6 +123,7 @@ After you finish researching, your FINAL message must contain NOTHING except the
 export function buildUserPrompt(
   articles: { title: string; domain: string; sourceCountry: string | null; url: string; summary?: string | null }[],
   gdeltArticles: GdeltArticle[] = [],
+  research: Research | null = null,
 ) {
   const articleList = articles
     .map(
@@ -120,6 +148,10 @@ export function buildUserPrompt(
       `\n\nGDELT coverage map — ${gdeltArticles.length} articles from ${byCountry.size} countries:\n${countryLines}\n\n` +
       `For Off-Lens: map what you can see above. Which countries covered this? Which are absent despite a clear stake? Where does framing diverge? ` +
       `Report only what is visible in the source list — do not infer.`;
+  }
+
+  if (research) {
+    return `Source articles for this story:\n${articleList}${researchBlock(research)}${gdeltBlock}\n\nRead the notes first, search only for what is missing, then draft the story. Respond with ONLY the final JSON object.`;
   }
 
   return `Source articles for this story:\n${articleList}${gdeltBlock}\n\nSearch for and read the actual reporting on this story first, then draft it. Respond with ONLY the final JSON object once you're done researching.`;
@@ -203,43 +235,72 @@ function extractDraftFromTextBlocks(content: { type: string; text?: string }[]):
     throw new Error("No text content in Anthropic response.");
   }
 
-  const parsed = tryParseJson(textBlock.text);
-  return cleanParsedDraft(parsed);
+  try {
+    return cleanParsedDraft(tryParseJson(textBlock.text));
+  } catch (err) {
+    // Web search citations can split one answer over several text blocks.
+    if (textBlocks.length < 2) throw err;
+    try {
+      return cleanParsedDraft(tryParseJson(textBlocks.map((b) => b.text ?? "").join("")));
+    } catch {
+      throw err;
+    }
+  }
 }
+
+// One drafting request, the same for a live draft and for a batch.
+export function draftRequest(articles: SourceArticle[], gdelt: GdeltArticle[], setup: DraftSetup, research: Research | null) {
+  const capped = setup.maxSearches !== null;
+  return {
+    model: setup.model,
+    // Web search results and the model's research turns count against
+    // this budget too, not just the final JSON -- a story needing a lot
+    // of searching can hit the ceiling mid-output with no closing brace
+    // ever arriving (seen in production: the France/Yanbu story cut off
+    // mid-sentence at 6000). Raised for headroom. Haiku 5.5 also counts its
+    // thinking here, and about 30% more tokens for the same text.
+    max_tokens: capped ? 16000 : 8000,
+    // Haiku 5.5 thinks by default; low effort keeps that small.
+    ...(capped ? { output_config: { effort: "low" } } : {}),
+    system: buildSystemPrompt(setup.maxSearches),
+    messages: [{ role: "user", content: buildUserPrompt(articles, gdelt, capped ? (research ?? NO_RESEARCH) : null) }],
+    tools: [{ type: "web_search_20250305", name: "web_search", ...(capped ? { max_uses: setup.maxSearches } : {}) }],
+  };
+}
+
+export type DraftUsage = { inputTokens: number; cacheWriteTokens: number; cacheReadTokens: number; outputTokens: number; searches: number };
 
 // Live, synchronous generation -- used by manual "Generate Draft" clicks in /review.
 export async function generateStoryDraft(input: {
-  articles: { title: string; domain: string; sourceCountry: string | null; url: string; summary?: string | null }[];
-}): Promise<GeneratedDraft> {
+  articles: SourceArticle[];
+  research?: Research | null;
+}): Promise<GeneratedDraft & { offLensCountries: Record<string, number> }> {
+  const gdeltArticles = await fetchGdeltCoverage(input.articles[0]?.title ?? "");
+  const { draft } = await requestDraft(input.articles, gdeltArticles, draftSetup(), input.research ?? null);
+  return { ...draft, offLensCountries: countByCountry(gdeltArticles) };
+}
+
+export async function requestDraft(
+  articles: SourceArticle[],
+  gdelt: GdeltArticle[],
+  setup: DraftSetup,
+  research: Research | null,
+  signal?: AbortSignal,
+): Promise<{ draft: GeneratedDraft; usage: DraftUsage }> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     throw new Error("Missing ANTHROPIC_API_KEY env var.");
   }
 
-  const gdeltQuery = input.articles[0]?.title ?? "";
-  const gdeltArticles = await fetchGdeltCoverage(gdeltQuery);
-  const gdeltCountries = countByCountry(gdeltArticles);
-
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
+    signal,
     headers: {
       "x-api-key": apiKey,
       "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     },
-    body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
-      // Web search results and the model's research turns count against
-      // this budget too, not just the final JSON -- a story needing a lot
-      // of searching can hit the ceiling mid-output with no closing brace
-      // ever arriving (seen in production: the France/Yanbu story cut off
-      // mid-sentence at 6000). Raised for headroom.
-      max_tokens: 8000,
-      system: buildSystemPrompt(),
-      messages: [{ role: "user", content: buildUserPrompt(input.articles, gdeltArticles) }],
-      cache_control: { type: "ephemeral" },
-      tools: [{ type: "web_search_20250305", name: "web_search" }],
-    }),
+    body: JSON.stringify({ ...draftRequest(articles, gdelt, setup, research), cache_control: { type: "ephemeral" } }),
   });
 
   if (!response.ok) {
@@ -248,14 +309,24 @@ export async function generateStoryDraft(input: {
   }
 
   const data = await response.json();
-  const draft = extractDraftFromTextBlocks(data.content ?? []);
-  return { ...draft, offLensCountries: gdeltCountries };
+  if (data.stop_reason === "refusal") throw new Error("The model declined to draft this story.");
+  const u = data.usage ?? {};
+  return {
+    draft: extractDraftFromTextBlocks(data.content ?? []),
+    usage: {
+      inputTokens: u.input_tokens ?? 0,
+      cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+      cacheReadTokens: u.cache_read_input_tokens ?? 0,
+      outputTokens: u.output_tokens ?? 0,
+      searches: u.server_tool_use?.web_search_requests ?? 0,
+    },
+  };
 }
 
 // Batch generation -- submits many stories at once for ~50% lower cost.
 // Results arrive asynchronously; see checkAndProcessBatches for retrieval.
 export async function submitBatchGeneration(
-  groups: { customId: string; articles: { title: string; domain: string; sourceCountry: string | null; url: string; summary?: string | null }[] }[]
+  groups: { customId: string; articles: SourceArticle[]; research?: Research | null }[]
 ): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
@@ -269,16 +340,10 @@ export async function submitBatchGeneration(
   );
   const gdeltResults = gdeltSettled.map((r) => r.status === "fulfilled" ? r.value : []);
 
+  const setup = draftSetup();
   const requests = groups.map((g, i) => ({
     custom_id: g.customId,
-    params: {
-      model: "claude-haiku-4-5-20251001",
-      // See generateStoryDraft for why this is 8000, not 6000.
-      max_tokens: 8000,
-      system: buildSystemPrompt(),
-      messages: [{ role: "user", content: buildUserPrompt(g.articles, gdeltResults[i]) }],
-      tools: [{ type: "web_search_20250305", name: "web_search" }],
-    },
+    params: draftRequest(g.articles, gdeltResults[i], setup, g.research ?? null),
   }));
 
   const response = await fetch("https://api.anthropic.com/v1/messages/batches", {

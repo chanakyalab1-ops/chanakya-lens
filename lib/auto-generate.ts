@@ -2,7 +2,9 @@
 import { suggestClusters, attachRelated, coverageOf, pickSources, jaccard, tokenize, type Candidate } from '@/lib/clustering';
 import { fetchRelatedArticles } from '@/lib/thenewsapi';
 import { describePlan, getBacklog, planGeneration, readBufferSettings } from '@/lib/pipelineBuffer';
-import { submitBatchGeneration } from '@/lib/anthropic-server';
+import { draftSetup, submitBatchGeneration } from '@/lib/anthropic-server';
+import { researchMany } from '@/lib/research';
+import { loadPastStories } from '@/lib/pastStories';
 import { TRUSTED_DOMAINS } from '@/lib/trustedDomains';
 import { findSimilarStory, type KnownStory, type SimilarStory } from './duplicates';
 import { loadKnownStories } from './knownStories';
@@ -293,7 +295,12 @@ export async function submitGroups(candidateGroups: string[][], options: { enric
       .map((c) => ({ title: c.title ?? '', domain: c.domain, sourceCountry: c.source_country, url: c.url, summary: c.summary ?? null })),
   }));
 
-  const anthropicBatchId = await submitBatchGeneration(batchRequests);
+  // Research mode: read the sources for free first, so the model needs few paid
+  // searches. The time limit keeps the whole run inside the 60-second function.
+  const research =
+    draftSetup().maxSearches === null ? [] : await researchMany(batchRequests.map((r) => r.articles), await loadPastStories(supabase), 20_000);
+
+  const anthropicBatchId = await submitBatchGeneration(batchRequests.map((r, i) => ({ ...r, research: research[i] ?? null })));
 
   const { error: insertError } = await supabase.from('generation_batches').insert({
     anthropic_batch_id: anthropicBatchId,
