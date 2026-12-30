@@ -104,7 +104,7 @@ describe("drafting setup", () => {
     const r = draftRequest(arts, [], OLD_SETUP, null);
     expect(r.model).toBe("claude-haiku-4-5-20251001");
     expect(r.max_tokens).toBe(8000);
-    expect(r.tools[0]).toEqual({ type: "web_search_20250305", name: "web_search" });
+    expect(r.tools![0]).toEqual({ type: "web_search_20250305", name: "web_search" });
     expect(r).not.toHaveProperty("output_config");
     expect(r.system).toContain("search more only when they are thin or conflict");
   });
@@ -112,7 +112,7 @@ describe("drafting setup", () => {
     const setup = draftSetup({ DRAFT_MODE: "research", DRAFT_MAX_SEARCHES: "2" });
     const r = draftRequest(arts, [], setup, null);
     expect(r.model).toBe("claude-haiku-5-5");
-    expect(r.tools[0]).toMatchObject({ max_uses: 2 });
+    expect(r.tools![0]).toMatchObject({ max_uses: 2 });
     expect(r.system).toContain("hard limit of 2 searches");
     expect(researchSetup(NaN).maxSearches).toBe(3);
     expect(researchSetup(99).maxSearches).toBe(5);
@@ -126,7 +126,7 @@ describe("drafting setup", () => {
     expect(searchesFor(read("a.com", "b.com", "c.com"), 3)).toBe(1);
     expect(searchesFor(read("a.com", "b.com"), 1)).toBe(1);
     const r = draftRequest(arts, [], researchSetup(3), read("a.com", "b.com", "c.com"));
-    expect(r.tools[0]).toMatchObject({ max_uses: 1 });
+    expect(r.tools![0]).toMatchObject({ max_uses: 1 });
     expect(r.system).toContain("hard limit of 1 search for");
   });
   it("still has the full editorial rules in both prompts", () => {

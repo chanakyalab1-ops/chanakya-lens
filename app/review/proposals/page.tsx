@@ -3,7 +3,8 @@ import { proposeStories } from '@/lib/auto-generate';
 import { supabaseServer } from '@/lib/supabase-server';
 import { getBacklog, readBufferSettings, unreviewed } from '@/lib/pipelineBuffer';
 import { ProposalList } from './ProposalList';
-import { guessCategory } from '@/lib/categoryGuess';
+import { topicOf } from '@/lib/categoryGuess';
+import { draftSetup } from '@/lib/anthropic-server';
 
 export const dynamic = 'force-dynamic';
 // Clustering ~1000 articles takes a couple of seconds.
@@ -20,8 +21,8 @@ async function publishedThisWeek(): Promise<Record<string, number>> {
 
 export default async function ProposalsPage() {
   const settings = readBufferSettings();
-  const [proposals, backlog, weekly] = await Promise.all([proposeStories(40), getBacklog(supabaseServer()), publishedThisWeek()]);
-  const categories = Object.fromEntries(proposals.map((p) => [p.id, guessCategory(p.headline)]));
+  const [proposals, backlog, weekly] = await Promise.all([proposeStories(100), getBacklog(supabaseServer()), publishedThisWeek()]);
+  const categories = Object.fromEntries(proposals.map((p) => [p.id, topicOf(p.sources)]));
 
   return (
     <div className="max-w-3xl mx-auto px-4 pt-6 pb-28">
@@ -40,7 +41,7 @@ export default async function ProposalsPage() {
         {backlog.inReview} waiting for review · {unreviewed(backlog)} unreviewed in total · {backlog.generated24h} generated in the last 24h
         {settings.mode === 'auto' ? ' · AUTOMATIC mode is on: stories are also generated without approval' : ''}
       </p>
-      <ProposalList proposals={proposals} categories={categories} weekly={weekly} />
+      <ProposalList proposals={proposals} categories={categories} weekly={weekly} briefsOn={draftSetup().maxSearches !== null} />
     </div>
   );
 }

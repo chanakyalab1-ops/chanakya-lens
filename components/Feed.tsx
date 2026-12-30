@@ -173,7 +173,7 @@ function ImpactLegend() {
       <span className="opacity-50" aria-hidden>·</span>
       <span>Bar: where the reporting comes from</span>
       <span className="opacity-50" aria-hidden>·</span>
-      <span>Off-Lens: your region missed it</span>
+      <span>Off-Lens: no outlet we found from your region</span>
     </div>
   );
 }

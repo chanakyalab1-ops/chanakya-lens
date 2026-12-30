@@ -136,16 +136,11 @@ export function fitToBytes(stories: Story[], max = LIST_CACHE_BUDGET): Story[] {
 }
 
 async function fetchAllStories(): Promise<Story[]> {
-  // Ranked by quality_score (best-fact-checked first), falling back to
-  // recency. Stories published before fact-check scores existed carry
-  // quality_score=null, which nullsFirst:false sends to the bottom of that
-  // tier -- so today, with no real scores populated yet, this sorts
-  // identically to created_at DESC, and starts ranking by score the moment
-  // scores start landing without needing a separate code path later.
+  // Newest first. The fact-check score is for the reviewer, never for ranking:
+  // one high score would otherwise sit above every newer story for good.
   const { data, error } = await supabase
     .from("stories")
     .select(LIST_COLUMNS)
-    .order("quality_score", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
   if (error) {
     // Throw, so a failed read is never stored in the cache as "no stories".

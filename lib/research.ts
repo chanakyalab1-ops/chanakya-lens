@@ -177,7 +177,7 @@ async function get(url: string, signal: AbortSignal): Promise<Fetched> {
 // One robots.txt lookup per outlet, shared by every story in the run.
 export type RobotsCache = Map<string, Promise<string | null>>;
 
-async function readArticle(a: ResearchArticle, robots: RobotsCache, signal: AbortSignal): Promise<{ text: string } | { reason: string }> {
+async function readArticle(a: ResearchArticle, robots: RobotsCache, signal: AbortSignal, maxText: number): Promise<{ text: string } | { reason: string }> {
   try {
     if (!isPublicUrl(a.url)) return { reason: "bad link" };
     const u = new URL(a.url);
@@ -197,10 +197,34 @@ async function readArticle(a: ResearchArticle, robots: RobotsCache, signal: Abor
     if (page.status !== 200) return { reason: `refused (${page.status})` };
     if (!page.type.includes("html")) return { reason: "not a web page" };
     const text = extractArticleText(page.text);
-    return text.length < MIN_TEXT ? { reason: "only a teaser" } : { text: clip(text, MAX_TEXT) };
+    return text.length < MIN_TEXT ? { reason: "only a teaser" } : { text: clip(text, maxText) };
   } catch {
     return { reason: "no answer in time" };
   }
+}
+
+const shingles = (text: string): Set<string> => {
+  const w = text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  const out = new Set<string>();
+  for (let i = 0; i + 5 <= w.length; i++) out.add(w.slice(i, i + 5).join(" "));
+  return out;
+};
+
+// How many separate pieces of reporting were read. Two outlets running the same
+// agency text are one source, not a confirmation, so near-copies count once.
+export function independentReports(notes: ResearchNote[]): number {
+  const kept: { domain: string; s: Set<string> }[] = [];
+  for (const n of notes) {
+    const s = shingles(n.text);
+    const copy = kept.some((k) => {
+      if (k.domain === n.domain) return true;
+      let same = 0;
+      for (const x of s) if (k.s.has(x)) same++;
+      return same / Math.max(1, Math.min(s.size, k.s.size)) >= 0.25;
+    });
+    if (!copy) kept.push({ domain: n.domain, s });
+  }
+  return kept.length;
 }
 
 // Our own earlier stories on the same subject, closest first.
@@ -220,16 +244,16 @@ export function findPastCoverage(articles: { title: string }[], stories: PastSto
 export async function researchStory(
   articles: ResearchArticle[],
   pastStories: PastStory[],
-  options: { robots?: RobotsCache; signal?: AbortSignal } = {},
+  options: { robots?: RobotsCache; signal?: AbortSignal; maxText?: number; maxArticles?: number } = {},
 ): Promise<Research> {
   const robots: RobotsCache = options.robots ?? new Map();
   const signal = options.signal ?? AbortSignal.timeout(20_000);
-  const read = await Promise.all(articles.slice(0, 8).map(async (a) => ({ a, r: await readArticle(a, robots, signal) })));
+  const read = await Promise.all(articles.slice(0, 8).map(async (a) => ({ a, r: await readArticle(a, robots, signal, options.maxText ?? MAX_TEXT) })));
   const notes: ResearchNote[] = [];
   const skipped: Research["skipped"] = [];
   for (const { a, r } of read) {
     if ("reason" in r) skipped.push({ domain: a.domain, reason: r.reason });
-    else if (notes.length < MAX_FULL_ARTICLES) notes.push({ domain: a.domain, title: a.title, text: r.text });
+    else if (notes.length < (options.maxArticles ?? MAX_FULL_ARTICLES)) notes.push({ domain: a.domain, title: a.title, text: r.text });
   }
   return { notes, past: findPastCoverage(articles, pastStories), skipped };
 }

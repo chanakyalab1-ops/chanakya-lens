@@ -28,7 +28,9 @@ describe("research-first test page", () => {
     let sent: { model: string; tools: { max_uses: number }[]; messages: { content: string }[] } | null = null;
     vi.stubGlobal("fetch", async (u: string, o?: { body?: string }) => {
       if (u.includes("api.anthropic.com")) {
-        sent = JSON.parse(o!.body!);
+        const body = JSON.parse(o!.body!);
+        if (body.system.startsWith("You check")) return Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ claims: [{ claim: "The port reopened", status: "supported", source: "good.com", evidence: "Officials said the port had reopened after a two-day closure" }, { claim: "Ten ships left", status: "unsupported", source: null, evidence: null }] }) }] });
+        sent = body;
         const json = JSON.stringify(draft);
         // Thinking first, then an answer that citations split in two.
         return Response.json({ stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: json.slice(0, 40) }, { type: "text", text: json.slice(40) }], usage: { input_tokens: 40000, output_tokens: 2000, server_tool_use: { web_search_requests: 2 } } });
@@ -44,6 +46,8 @@ describe("research-first test page", () => {
     expect(html).toContain("New headline");
     expect(html).toContain("2 searches, 2.5 cents");
     expect(html).toContain("Read: good.com");
+    expect(html).toContain("matches sources 50/100, 1 of 2 claims supported");
+    expect(html).toContain("Not in the articles we read: Ten ships left");
     // The story being re-drafted must not be fed to itself as background.
     expect(html).toContain("Our earlier stories: 0");
   });

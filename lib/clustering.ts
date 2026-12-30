@@ -149,7 +149,8 @@ export function attachRelated<T extends Candidate>(
 }
 
 
-export const MAX_SOURCES_FOR_STORY = 15;
+// Every outlet that clearly ran the same story, up to this many.
+export const MAX_SOURCES_FOR_STORY = 25;
 
 // Distinct outlets and countries in a cluster -- "how widely is this covered",
 // which is what ranks a cluster, not how many articles it holds (one outlet

@@ -4,16 +4,18 @@ import { isOwnerEmail } from "@/lib/memberAccess";
 import { supabaseServer } from "@/lib/supabase-server";
 import { geminiKey } from "@/lib/geminiKey";
 import { fetchGdeltCoverage } from "@/lib/gdelt";
-import { buildSystemPrompt, buildUserPrompt, tryParseJson, cleanParsedDraft, requestDraft, researchSetup, type DraftUsage, type GeneratedDraft } from "@/lib/anthropic-server";
+import { buildSystemPrompt, buildUserPrompt, tryParseJson, cleanParsedDraft, requestDraft, researchSetup, type DraftUsage, type GeneratedDraft, type StoryFormat } from "@/lib/anthropic-server";
 import { researchStory, type Research } from "@/lib/research";
 import { loadPastStories } from "@/lib/pastStories";
 import { haikuCost } from "@/lib/draftCost";
+import { checkFacts, factScore, type FactCheck } from "@/lib/factCheck";
 import { checkDraft, type DraftReport } from "@/lib/draftCheck";
 
 // Owner-only test: re-draft some recent stories another way, from the same source
 // articles the live pipeline used, and show both drafts side by side.
 // Read-only: nothing is saved or published.
 //   ?engine=haiku&searches=3&n=3   research first, then Haiku 5.5 (costs a few cents a story)
+//   add &format=brief to test short briefs
 //   ?engine=gemini&n=3             Gemini, using the key already on the site
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -59,20 +61,31 @@ async function geminiDraft(model: string, key: string, system: string, user: str
   }
 }
 
-type Attempt = { draft: GeneratedDraft | null; error?: string; secs: number; usage?: DraftUsage; research?: Research };
+type Attempt = { draft: GeneratedDraft | null; error?: string; secs: number; usage?: DraftUsage; research?: Research; facts?: FactCheck; factsError?: string };
 
 async function haikuDraft(
   arts: Parameters<typeof requestDraft>[0],
   gdelt: Parameters<typeof requestDraft>[1],
   setup: Parameters<typeof requestDraft>[2],
   past: Parameters<typeof researchStory>[1],
+  format: StoryFormat,
 ): Promise<Attempt> {
   const t0 = Date.now();
   const secs = () => Math.round((Date.now() - t0) / 100) / 10;
   const research = await researchStory(arts, past);
   try {
-    const { draft, usage } = await requestDraft(arts, gdelt, setup, research, AbortSignal.timeout(120_000));
-    return { draft, usage, research, secs: secs() };
+    const { draft, usage } = await requestDraft(arts, gdelt, setup, research, AbortSignal.timeout(120_000), format);
+    const done: Attempt = { draft, usage, research, secs: secs() };
+    const sources = [
+      ...research.notes.map((n) => ({ domain: n.domain, text: `${n.title}\n${n.text}` })),
+      ...arts.filter((a) => a.summary && !research.notes.some((n) => n.domain === a.domain)).map((a) => ({ domain: a.domain, text: `${a.title}\n${a.summary}` })),
+    ];
+    if (sources.length === 0) return { ...done, factsError: "no source text" };
+    try {
+      return { ...done, facts: await checkFacts(draft, sources, research.notes.map((n) => n.domain), AbortSignal.timeout(60_000)) };
+    } catch (e) {
+      return { ...done, factsError: e instanceof Error ? e.message.slice(0, 200) : "failed" };
+    }
   } catch (e) {
     return { draft: null, research, error: e instanceof Error ? e.message.slice(0, 200) : "failed", secs: secs() };
   }
@@ -84,6 +97,14 @@ function researchLine(r: Research): string {
   const read = r.notes.map((n) => `${esc(n.domain)} (${n.text.split(/\s+/).length} words)`).join(", ") || "none";
   const skipped = r.skipped.map((x) => `${esc(x.domain)}: ${esc(x.reason)}`).join("; ") || "none";
   return `<p class="m">Free research. Read: ${read}. Our earlier stories: ${r.past.length}. Could not read: ${skipped}.</p>`;
+}
+
+function factLine(a: Attempt): string {
+  if (a.factsError) return `<p class="bad">Fact check did not run: ${esc(a.factsError)}</p>`;
+  if (!a.facts) return "";
+  const f = a.facts;
+  const flagged = f.claims.filter((c) => c.status !== "supported").map((c) => `<li>${c.status === "contradicted" ? "Conflicts with a source" : "Not in the articles we read"}: ${esc(c.claim)}${c.evidence ? ` <small>${esc(c.evidence)}</small>` : ""}</li>`).join("");
+  return `<p class="m">Fact check: matches sources ${factScore(f)}/100, ${f.claims.filter((c) => c.status === "supported").length} of ${f.claims.length} claims supported.${f.missingNumbers.length ? ` Numbers to check: ${esc(f.missingNumbers.join(", "))}.` : ""}${f.missingQuotes.length ? ` Quotations not found: ${esc(f.missingQuotes.join(" | "))}.` : ""}</p>${flagged ? `<ul>${flagged}</ul>` : ""}`;
 }
 
 function card(title: string, d: GeneratedDraft | null, rep: DraftReport, extra = ""): string {
@@ -101,6 +122,7 @@ export async function GET(req: NextRequest) {
   if (!user || !isOwnerEmail(user.email)) return new NextResponse("Not found", { status: 404 });
   const haiku = req.nextUrl.searchParams.get("engine") === "haiku";
   const setup = researchSetup(Number(req.nextUrl.searchParams.get("searches") ?? 3));
+  const format: StoryFormat = haiku && req.nextUrl.searchParams.get("format") === "brief" ? "brief" : "full";
   const key = geminiKey() ?? "";
   if (haiku && !process.env.ANTHROPIC_API_KEY) return new NextResponse("No Anthropic key set on this deployment.", { status: 500 });
   if (!haiku && !key) return new NextResponse("No Gemini key set on this deployment.", { status: 500 });
@@ -124,7 +146,7 @@ export async function GET(req: NextRequest) {
   const byId = new Map(((cands ?? []) as Cand[]).map((c) => [c.id, c]));
 
   const past = haiku ? await loadPastStories(db) : [];
-  const label = haiku ? `Haiku 5.5, research first, max ${setup.maxSearches} searches` : `Gemini (${model})`;
+  const label = haiku ? `Haiku 5.5${format === "brief" ? " brief" : ""}, research first, max ${setup.maxSearches} searches` : `Gemini (${model})`;
   const system = buildSystemPrompt().replace(/You have a web_search tool\./g, "You have a web search tool.");
   const enc = new TextEncoder();
   const head = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Model test</title>
@@ -151,15 +173,15 @@ export async function GET(req: NextRequest) {
             if (arts.length === 0) { send(`<h2>${esc(r.headline)}</h2><p class="bad">Source articles are gone, skipped.</p>`); return; }
             const gdelt = await fetchGdeltCoverage(arts[0].title).catch(() => []);
             const g = haiku
-              ? await haikuDraft(arts, gdelt, setup, past.filter((p) => p.slug !== r.slug))
+              ? await haikuDraft(arts, gdelt, setup, past.filter((p) => p.slug !== r.slug), format)
               : await geminiDraft(model, key, system, buildUserPrompt(arts, gdelt), grounded);
             if (g.usage) { cost += haikuCost(g.usage); searches += g.usage.searches; }
-            const gRep = checkDraft(g.draft);
+            const gRep = checkDraft(g.draft, format);
             haikuReports.push(hRep); gemReports.push(gRep);
             ok++; totalSecs += g.secs;
             if (g.draft) parsed++;
             if (g.draft && gRep.problems.length === 0) clean++;
-            send(`<h2>${esc(r.headline)}</h2><div class="row">${card("Haiku (live)", rowToDraft(r), hRep)}${card(esc(label), g.draft, gRep, g.error ?? `${g.secs}s${g.usage ? `, ${g.usage.searches} searches, ${cents(haikuCost(g.usage))}` : ""}`)}</div>${g.research ? researchLine(g.research) : ""}`);
+            send(`<h2>${esc(r.headline)}</h2><div class="row">${card("Haiku (live)", rowToDraft(r), hRep)}${card(esc(label), g.draft, gRep, g.error ?? `${g.secs}s${g.usage ? `, ${g.usage.searches} searches, ${cents(haikuCost(g.usage))}` : ""}`)}</div>${g.research ? researchLine(g.research) : ""}${factLine(g)}`);
           }));
         }
         const avg = (xs: DraftReport[], f: (r: DraftReport) => number) => (xs.length ? (xs.reduce((a, r) => a + f(r), 0) / xs.length).toFixed(1) : "-");
@@ -172,7 +194,7 @@ export async function GET(req: NextRequest) {
 <tr><td>Avg searches</td><td>5.4 (Nov bill)</td><td>${ok ? (searches / ok).toFixed(1) : "-"}</td></tr>
 <tr><td>Cost per draft</td><td>9.5 cents (Nov bill)</td><td>${ok ? cents(cost / ok) : "-"}</td></tr>
 <tr><td>Cost of this test</td><td></td><td>${cents(cost)}</td></tr>` : ""}</table>
-<p>The numbers only check format and the prompt's rules. Facts and tone need your eyes.</p>`);
+<p>The numbers only check format and the prompt's rules. Draft cost leaves out the fact check, which should add about 0.2 cents. Facts and tone need your eyes.</p>`);
       } catch (e) {
         send(`<p class="bad">Stopped: ${esc(e instanceof Error ? e.message : "failed")}</p>`);
       }
