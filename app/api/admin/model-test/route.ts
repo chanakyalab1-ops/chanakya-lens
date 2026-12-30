@@ -36,6 +36,7 @@ async function geminiDraft(model: string, key: string, system: string, user: str
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
+      signal: AbortSignal.timeout(100_000),
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
@@ -71,7 +72,7 @@ export async function GET(req: NextRequest) {
   const key = geminiKey();
   if (!key) return new NextResponse("No Gemini key set on this deployment.", { status: 500 });
 
-  const n = Math.min(8, Math.max(1, Number(req.nextUrl.searchParams.get("n")) || 5));
+  const n = Math.min(8, Math.max(1, Number(req.nextUrl.searchParams.get("n")) || 3));
   const model = (req.nextUrl.searchParams.get("model") ?? "gemini-flash-latest").replace(/[^a-z0-9.\-]/gi, "");
   const grounded = req.nextUrl.searchParams.get("search") !== "off";
 
@@ -90,44 +91,52 @@ export async function GET(req: NextRequest) {
   const byId = new Map(((cands ?? []) as Cand[]).map((c) => [c.id, c]));
 
   const system = buildSystemPrompt().replace(/You have a web_search tool\./g, "You have a web search tool.");
-  const results: string[] = [];
-  let ok = 0, parsed = 0, clean = 0, totalSecs = 0;
-  const haikuReports: DraftReport[] = [], gemReports: DraftReport[] = [];
-
-  for (let i = 0; i < picked.length; i += 2) {
-    const batch = picked.slice(i, i + 2);
-    const outs = await Promise.all(batch.map(async (r) => {
-      const arts = (r.articles ?? []).map((a) => byId.get(a.candidate_id)).filter((c): c is Cand => !!c)
-        .map((c) => ({ title: c.title ?? "", domain: c.domain, sourceCountry: c.source_country, url: c.url, summary: c.summary }));
-      if (arts.length === 0) return { r, g: null as null | Awaited<ReturnType<typeof geminiDraft>> };
-      const gdelt = await fetchGdeltCoverage(arts[0].title).catch(() => []);
-      return { r, g: await geminiDraft(model, key, system, buildUserPrompt(arts, gdelt), grounded) };
-    }));
-    for (const { r, g } of outs) {
-      const hRep = checkDraft(rowToDraft(r));
-      haikuReports.push(hRep);
-      if (!g) { results.push(`<h2>${esc(r.headline)}</h2><p class="bad">Source articles are gone, skipped.</p>`); continue; }
-      const gRep = checkDraft(g.draft);
-      gemReports.push(gRep);
-      ok++; totalSecs += g.secs;
-      if (g.draft) parsed++;
-      if (g.draft && gRep.problems.length === 0) clean++;
-      results.push(`<h2>${esc(r.headline)}</h2><div class="row">${card("Haiku (live)", rowToDraft(r), hRep)}${card(`Gemini (${esc(model)})`, g.draft, gRep, g.error ?? `${g.secs}s`)}</div>`);
-    }
-  }
-
-  const avg = (xs: DraftReport[], f: (r: DraftReport) => number) => (xs.length ? (xs.reduce((a, r) => a + f(r), 0) / xs.length).toFixed(1) : "-");
-  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Model test</title>
+  const enc = new TextEncoder();
+  const head = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Model test</title>
 <style>body{font:15px/1.5 system-ui;margin:20px;background:#f6f7fb;color:#111a2e}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:800px){.row{grid-template-columns:1fr}}
 .c{background:#fff;border:1px solid #dfe3ec;padding:12px 14px;border-radius:4px}.m{color:#6b7690;font-size:12px}.bad{color:#c0392b}.good{color:#1f8f56}small{font-weight:400;color:#6b7690}h2{margin:26px 0 8px;font-size:18px}h3{margin:0 0 4px}h4{margin:8px 0 2px}table{border-collapse:collapse;background:#fff}td,th{border:1px solid #dfe3ec;padding:5px 10px;text-align:left}</style>
 <h1>Gemini vs Haiku: story drafting test</h1>
 <p>Read-only. Nothing saved or published. Same prompt, same source articles. Google search ${grounded ? "on" : "off"}. Gemini model: <b>${esc(model)}</b>.</p>
-<table><tr><th></th><th>Haiku (live)</th><th>Gemini</th></tr>
+<p><i>Each story appears below as it finishes (about 30-60 seconds each). Keep this page open. The summary table is at the bottom.</i></p>
+<!-- ${" ".repeat(2048)} -->`;
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (t: string) => controller.enqueue(enc.encode(t));
+      send(head);
+      let ok = 0, parsed = 0, clean = 0, totalSecs = 0;
+      const haikuReports: DraftReport[] = [], gemReports: DraftReport[] = [];
+      try {
+        for (let i = 0; i < picked.length; i += 2) {
+          const batch = picked.slice(i, i + 2);
+          await Promise.all(batch.map(async (r) => {
+            const arts = (r.articles ?? []).map((a) => byId.get(a.candidate_id)).filter((c): c is Cand => !!c)
+              .map((c) => ({ title: c.title ?? "", domain: c.domain, sourceCountry: c.source_country, url: c.url, summary: c.summary }));
+            const hRep = checkDraft(rowToDraft(r));
+            if (arts.length === 0) { send(`<h2>${esc(r.headline)}</h2><p class="bad">Source articles are gone, skipped.</p>`); return; }
+            const gdelt = await fetchGdeltCoverage(arts[0].title).catch(() => []);
+            const g = await geminiDraft(model, key, system, buildUserPrompt(arts, gdelt), grounded);
+            const gRep = checkDraft(g.draft);
+            haikuReports.push(hRep); gemReports.push(gRep);
+            ok++; totalSecs += g.secs;
+            if (g.draft) parsed++;
+            if (g.draft && gRep.problems.length === 0) clean++;
+            send(`<h2>${esc(r.headline)}</h2><div class="row">${card("Haiku (live)", rowToDraft(r), hRep)}${card(`Gemini (${esc(model)})`, g.draft, gRep, g.error ?? `${g.secs}s`)}</div>`);
+          }));
+        }
+        const avg = (xs: DraftReport[], f: (r: DraftReport) => number) => (xs.length ? (xs.reduce((a, r) => a + f(r), 0) / xs.length).toFixed(1) : "-");
+        send(`<h2>Summary</h2><table><tr><th></th><th>Haiku (live)</th><th>Gemini</th></tr>
 <tr><td>Drafts that parsed</td><td>${haikuReports.filter((r) => r.ok).length}/${haikuReports.length}</td><td>${parsed}/${ok}</td></tr>
 <tr><td>Drafts with zero rule problems</td><td>${haikuReports.filter((r) => r.ok && r.problems.length === 0).length}/${haikuReports.length}</td><td>${clean}/${ok}</td></tr>
 <tr><td>Avg body words</td><td>${avg(haikuReports, (r) => r.bodyWords)}</td><td>${avg(gemReports, (r) => r.bodyWords)}</td></tr>
 <tr><td>Avg impact nodes</td><td>${avg(haikuReports, (r) => r.impactNodes)}</td><td>${avg(gemReports, (r) => r.impactNodes)}</td></tr>
-<tr><td>Avg seconds per draft</td><td>(batch)</td><td>${ok ? (totalSecs / ok).toFixed(1) : "-"}</td></tr></table>
-<p>The numbers only check format and the prompt's rules. Facts and tone need your eyes: read the pairs below.</p>${results.join("")}`;
-  return new NextResponse(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+<tr><td>Avg seconds per Gemini draft</td><td>(batch)</td><td>${ok ? (totalSecs / ok).toFixed(1) : "-"}</td></tr></table>
+<p>The numbers only check format and the prompt's rules. Facts and tone need your eyes.</p>`);
+      } catch (e) {
+        send(`<p class="bad">Stopped: ${esc(e instanceof Error ? e.message : "failed")}</p>`);
+      }
+      controller.close();
+    },
+  });
+  return new NextResponse(stream, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store, no-transform", "x-accel-buffering": "no" } });
 }
