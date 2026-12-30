@@ -8,9 +8,9 @@ export function WideCoverage({ coverage }: { coverage: StoryCoverage }) {
   const { outlets, reports, items } = coverage;
   const countries = Object.keys(coverage.countries).length;
   const row = (i: StoryCoverage["items"][number]) => (
-    <a key={i.url} href={i.url} target="_blank" rel="noreferrer nofollow" className="flex items-baseline justify-between gap-3 py-2 border-b hover:opacity-80" style={{ borderColor: "var(--border)" }}>
-      <span className="text-[0.82rem] truncate" style={{ color: "var(--text-body)" }}>{i.title}</span>
-      <span className="font-mono text-[0.6875rem] shrink-0" style={{ color: "var(--text-on-ink-dim)" }}>{i.domain}{i.country ? ` · ${i.country}` : ""}</span>
+    <a key={i.url} href={i.url} target="_blank" rel="noreferrer nofollow" className="block py-2 border-b hover:opacity-80 md:flex md:items-baseline md:justify-between md:gap-3" style={{ borderColor: "var(--border)" }}>
+      <span className="block text-[0.85rem] leading-snug md:truncate" style={{ color: "var(--text-body)" }}>{i.title}</span>
+      <span className="block mt-0.5 md:mt-0 font-mono text-[0.6875rem] shrink-0" style={{ color: "var(--text-on-ink-dim)" }}>{i.domain}{i.country ? ` · ${i.country}` : ""}</span>
     </a>
   );
   return (
