@@ -438,9 +438,6 @@ export function ReviewBoard({
                       {d.fact_check_status === 'done' && d.quality_score === null && (
                         <span className="text-[0.65rem] font-mono px-1.5 py-0.5 rounded text-[#8A93A6] bg-white/5">Not checked: no source text</span>
                       )}
-                      {!d.impact_nodes?.length && !d.chanakya_analysis && (
-                        <span className="text-[0.65rem] font-mono uppercase px-1.5 py-0.5 rounded text-[#8A93A6] bg-white/5">Brief</span>
-                      )}
                       {d.fact_check_status === 'failed' && (
                         <span className="text-[0.65rem] font-mono px-1.5 py-0.5 rounded text-red-300 bg-red-400/10">
                           ⚠ Fact-check failed

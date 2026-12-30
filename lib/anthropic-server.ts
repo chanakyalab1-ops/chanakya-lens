@@ -49,51 +49,11 @@ export function draftSetup(env: Record<string, string | undefined> = process.env
 
 const OPEN_RESEARCH = `You have a web_search tool. You are given source article titles, domains, URLs and, where the outlet's feed provided one, a short feed summary, but NOT the full article text. The feed summaries are a starting point, not enough on their own: use web_search to confirm the facts and fill what they leave out. A search or two is usually enough when the summaries already agree on the basics; search more only when they are thin or conflict. Do not draft from the headline alone. Ground every factual claim in what you actually find through search, not what seems plausible.`;
 
-export type StoryFormat = "full" | "brief";
-
 // The more separate reports we already read for free, the fewer paid searches a
-// story needs. A full story always keeps at least one, to check the latest state
-// of the story. A brief needs none once two separate reports were read.
-export function searchesFor(research: Research | null, max: number, format: StoryFormat = "full"): number {
+// story needs. At least one is always left, to check the latest state of the story.
+export function searchesFor(research: Research | null, max: number): number {
   const reports = independentReports(research?.notes ?? []);
-  if (format === "brief") return reports >= 2 ? 0 : 1;
   return Math.min(max, reports >= 3 ? 1 : reports === 2 ? 2 : max);
-}
-
-// A brief is three or four sentences of confirmed fact, with no analysis.
-export function toBrief(d: GeneratedDraft): GeneratedDraft {
-  return { ...d, readTime: "1 min", impactNodes: [], chanakyaAnalysis: null, offLens: null };
-}
-
-export function buildBriefPrompt(searches: number): string {
-  const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-  return `Today's date is ${today}. Donald Trump is the current sitting President of the United States.
-
-You write short news briefs for Chanakya Lens, a geopolitical news platform. A brief tells the reader what happened and what is confirmed. It has no analysis, no forecast and no effect on the reader.
-
-You are given the source articles' titles, outlets and URLs, a short feed summary where there is one, and often <research_notes> with the text of some of the articles.${searches > 0 ? ` You also have a web_search tool with a hard limit of ${searches} ${searches === 1 ? "search" : "searches"}: use it to confirm the central fact.` : ""}
-
-RULES:
-- Use only facts that are in the material you were given${searches > 0 ? " or that your search returned" : ""}. Do not add background, numbers, names or dates from memory.
-- Attribute any claim that only one side makes to that side. If the reports disagree, say so.
-- Never describe the state of a situation ("tensions remain high", "no casualties were reported") unless a report says it.
-- body: 3 or 4 sentences, 60 to 100 words, in one paragraph and in your own words. If the material supports only two sentences, write two.
-- headline: 60 characters or fewer (hard limit 75), plain news language, main person, place or organisation first. No question, no quotation at the start.
-- dek: exactly one sentence of about 90 to 155 characters that adds something the headline does not.
-- category must be exactly one of: ${CATEGORIES.join(", ")}
-- subjectCountries: the 1 to 3 countries the story is ABOUT, not the outlets' countries, in standard English names.
-- No citation markup, links or reference tags anywhere.
-
-Your FINAL message must contain NOTHING except this raw JSON object:
-
-{
-  "headline": string,
-  "dek": string,
-  "body": string,
-  "category": string,
-  "statusTag": "developing" | "settled" | null,
-  "subjectCountries": string[]
-}`;
 }
 
 function researchProcess(maxSearches: number): string {
@@ -297,9 +257,9 @@ function extractDraftFromTextBlocks(content: { type: string; text?: string }[]):
 }
 
 // One drafting request, the same for a live draft and for a batch.
-export function draftRequest(articles: SourceArticle[], gdelt: GdeltArticle[], setup: DraftSetup, research: Research | null, format: StoryFormat = "full") {
+export function draftRequest(articles: SourceArticle[], gdelt: GdeltArticle[], setup: DraftSetup, research: Research | null) {
   const capped = setup.maxSearches !== null;
-  const searches = setup.maxSearches === null ? null : searchesFor(research, setup.maxSearches, format);
+  const searches = setup.maxSearches === null ? null : searchesFor(research, setup.maxSearches);
   return {
     model: setup.model,
     // Web search results and the model's research turns count against
@@ -311,9 +271,9 @@ export function draftRequest(articles: SourceArticle[], gdelt: GdeltArticle[], s
     max_tokens: capped ? 16000 : 8000,
     // Haiku 5.5 thinks by default; low effort keeps that small.
     ...(capped ? { output_config: { effort: "low" } } : {}),
-    system: format === "brief" ? buildBriefPrompt(searches ?? 1) : buildSystemPrompt(searches),
+    system: buildSystemPrompt(searches),
     messages: [{ role: "user", content: buildUserPrompt(articles, gdelt, capped ? (research ?? NO_RESEARCH) : null) }],
-    ...(searches === 0 ? {} : { tools: [{ type: "web_search_20250305", name: "web_search", ...(capped ? { max_uses: searches } : {}) }] }),
+    tools: [{ type: "web_search_20250305", name: "web_search", ...(capped ? { max_uses: searches } : {}) }],
   };
 }
 
@@ -335,7 +295,6 @@ export async function requestDraft(
   setup: DraftSetup,
   research: Research | null,
   signal?: AbortSignal,
-  format: StoryFormat = "full",
 ): Promise<{ draft: GeneratedDraft; usage: DraftUsage }> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
@@ -350,7 +309,7 @@ export async function requestDraft(
       "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     },
-    body: JSON.stringify({ ...draftRequest(articles, gdelt, setup, research, format), cache_control: { type: "ephemeral" } }),
+    body: JSON.stringify({ ...draftRequest(articles, gdelt, setup, research), cache_control: { type: "ephemeral" } }),
   });
 
   if (!response.ok) {
@@ -361,9 +320,8 @@ export async function requestDraft(
   const data = await response.json();
   if (data.stop_reason === "refusal") throw new Error("The model declined to draft this story.");
   const u = data.usage ?? {};
-  const draft = extractDraftFromTextBlocks(data.content ?? []);
   return {
-    draft: format === "brief" ? toBrief(draft) : draft,
+    draft: extractDraftFromTextBlocks(data.content ?? []),
     usage: {
       inputTokens: u.input_tokens ?? 0,
       cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
@@ -377,7 +335,7 @@ export async function requestDraft(
 // Batch generation -- submits many stories at once for ~50% lower cost.
 // Results arrive asynchronously; see checkAndProcessBatches for retrieval.
 export async function submitBatchGeneration(
-  groups: { customId: string; articles: SourceArticle[]; research?: Research | null; format?: StoryFormat }[]
+  groups: { customId: string; articles: SourceArticle[]; research?: Research | null }[]
 ): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
@@ -396,7 +354,7 @@ export async function submitBatchGeneration(
 
   const requests = groups.map((g, i) => ({
     custom_id: g.customId,
-    params: draftRequest(g.articles, gdeltResults[i], setup, g.research ?? null, g.format),
+    params: draftRequest(g.articles, gdeltResults[i], setup, g.research ?? null),
   }));
 
   const response = await fetch("https://api.anthropic.com/v1/messages/batches", {

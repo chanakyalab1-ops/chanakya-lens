@@ -4,7 +4,6 @@ import { supabaseServer } from '@/lib/supabase-server';
 import { getBacklog, readBufferSettings, unreviewed } from '@/lib/pipelineBuffer';
 import { ProposalList } from './ProposalList';
 import { topicOf } from '@/lib/categoryGuess';
-import { draftSetup } from '@/lib/anthropic-server';
 
 export const dynamic = 'force-dynamic';
 // Clustering ~1000 articles takes a couple of seconds.
@@ -41,7 +40,7 @@ export default async function ProposalsPage() {
         {backlog.inReview} waiting for review · {unreviewed(backlog)} unreviewed in total · {backlog.generated24h} generated in the last 24h
         {settings.mode === 'auto' ? ' · AUTOMATIC mode is on: stories are also generated without approval' : ''}
       </p>
-      <ProposalList proposals={proposals} categories={categories} weekly={weekly} briefsOn={draftSetup().maxSearches !== null} />
+      <ProposalList proposals={proposals} categories={categories} weekly={weekly} />
     </div>
   );
 }

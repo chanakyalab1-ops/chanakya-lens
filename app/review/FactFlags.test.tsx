@@ -25,9 +25,8 @@ describe("FactFlags", () => {
 
 describe("ProposalList", () => {
   const p = { id: "1", candidateIds: ["1"], headline: "H", outlets: 3, countries: 2, newestAt: null, sources: [] };
-  const html = (on: boolean) => renderToString(<ProposalList proposals={[p]} categories={{ "1": "Political" }} weekly={{}} briefsOn={on} />).replace(/&#x27;/g, "'");
-  it("offers briefs only when the new drafting is on", () => {
-    expect(html(true)).toContain("Today's mix 15 + 10");
-    expect(html(false)).not.toContain("+ 10");
+  it("offers the balanced daily mix", () => {
+    const html = renderToString(<ProposalList proposals={[p]} categories={{ "1": "Political" }} weekly={{}} />);
+    expect(html).toContain("mix (");
   });
 });

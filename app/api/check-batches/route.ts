@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { getBatchStatus, getBatchResults, toBrief } from "@/lib/anthropic-server";
+import { getBatchStatus, getBatchResults } from "@/lib/anthropic-server";
 import { slugify } from "@/lib/slug";
 import { sendAlert } from "@/lib/alerts";
 
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
       const handledGroupIndexes = new Set<number>();
 
       for (const result of results) {
-        const groupIndex = parseInt(result.customId.replace("group-", ""), 10) // "group-3" or "group-3-brief";
+        const groupIndex = parseInt(result.customId.replace("group-", ""), 10);
         const candidateIds = groups[groupIndex];
         if (!candidateIds) continue;
         handledGroupIndexes.add(groupIndex);
@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
           continue;
         }
 
-        const generated = result.customId.endsWith("-brief") ? toBrief(result.draft) : result.draft;
+        const generated = result.draft;
         const baseSlug = slugify(generated.headline);
         if (!baseSlug) {
           draftsFailed++;

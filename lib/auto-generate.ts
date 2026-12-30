@@ -87,8 +87,6 @@ export type Proposal = {
   // Set when this looks like a story we already have (or an earlier proposal).
   // It only warns: a person can still approve it, e.g. a real development.
   similarTo?: SimilarStory;
-  // Carried only by specialist outlets (energy, shipping, tech press).
-  specialist?: boolean;
 };
 
 export function toProposal(ids: string[], rows: Map<string, CandidateRow>): Proposal | null {
@@ -103,7 +101,6 @@ export function toProposal(ids: string[], rows: Map<string, CandidateRow>): Prop
     outlets,
     countries,
     newestAt: dates.length ? dates[dates.length - 1] : null,
-    specialist: members.every((m) => TOPIC_BY_DOMAIN.has(m.domain)),
     sources: members.map((m) => ({ id: m.id, domain: m.domain, country: m.source_country, title: m.title ?? '' })),
   };
 }
@@ -297,7 +294,7 @@ async function enrichThinGroups(
 
 // Submits the given groups of candidate articles for generation (one Anthropic
 // batch). This is the step that costs money; callers decide when it runs.
-export async function submitGroups(candidateGroups: string[][], options: { enrich?: boolean; briefs?: boolean[] } = {}): Promise<AutoGenerateResult> {
+export async function submitGroups(candidateGroups: string[][], options: { enrich?: boolean } = {}): Promise<AutoGenerateResult> {
   const supabase = supabaseServer();
 
   // Re-read from the database: only articles still pending may be used, so a
@@ -308,9 +305,6 @@ export async function submitGroups(candidateGroups: string[][], options: { enric
   if (error) throw new Error(`Failed to load candidates: ${error.message}`);
   const rows = new Map(((data ?? []) as CandidateRow[]).map((r) => [r.id, r]));
 
-  // Groups can lose articles or drop out below, so remember briefs by article.
-  const briefIds = new Set(candidateGroups.flatMap((g, i) => (options.briefs?.[i] ? g : [])));
-
   const seen = new Set<string>();
   let groups = candidateGroups
     .map((g) => g.filter((id) => rows.has(id) && !seen.has(id) && (seen.add(id), true)))
@@ -320,12 +314,8 @@ export async function submitGroups(candidateGroups: string[][], options: { enric
   if (options.enrich) groups = await enrichThinGroups(supabase, groups, rows);
 
   const setup = draftSetup();
-  // Briefs need the free research, so they only exist in research mode.
-  const isBrief = (g: string[]) => setup.maxSearches !== null && briefIds.has(g[0]);
   const batchRequests = groups.map((candidateIds, i) => ({
-    // The suffix tells check-batches to save it as a brief.
-    customId: `group-${i}${isBrief(candidateIds) ? '-brief' : ''}`,
-    format: isBrief(candidateIds) ? ('brief' as const) : ('full' as const),
+    customId: `group-${i}`,
     articles: candidateIds
       .map((id) => rows.get(id))
       .filter((c): c is CandidateRow => !!c)

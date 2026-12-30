@@ -4,7 +4,7 @@ import { isOwnerEmail } from "@/lib/memberAccess";
 import { supabaseServer } from "@/lib/supabase-server";
 import { geminiKey } from "@/lib/geminiKey";
 import { fetchGdeltCoverage } from "@/lib/gdelt";
-import { buildSystemPrompt, buildUserPrompt, tryParseJson, cleanParsedDraft, requestDraft, researchSetup, type DraftUsage, type GeneratedDraft, type StoryFormat } from "@/lib/anthropic-server";
+import { buildSystemPrompt, buildUserPrompt, tryParseJson, cleanParsedDraft, requestDraft, researchSetup, type DraftUsage, type GeneratedDraft } from "@/lib/anthropic-server";
 import { researchStory, type Research } from "@/lib/research";
 import { loadPastStories } from "@/lib/pastStories";
 import { haikuCost } from "@/lib/draftCost";
@@ -15,7 +15,6 @@ import { checkDraft, type DraftReport } from "@/lib/draftCheck";
 // articles the live pipeline used, and show both drafts side by side.
 // Read-only: nothing is saved or published.
 //   ?engine=haiku&searches=3&n=3   research first, then Haiku 5.5 (costs a few cents a story)
-//   add &format=brief to test short briefs
 //   ?engine=gemini&n=3             Gemini, using the key already on the site
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -68,13 +67,12 @@ async function haikuDraft(
   gdelt: Parameters<typeof requestDraft>[1],
   setup: Parameters<typeof requestDraft>[2],
   past: Parameters<typeof researchStory>[1],
-  format: StoryFormat,
 ): Promise<Attempt> {
   const t0 = Date.now();
   const secs = () => Math.round((Date.now() - t0) / 100) / 10;
   const research = await researchStory(arts, past);
   try {
-    const { draft, usage } = await requestDraft(arts, gdelt, setup, research, AbortSignal.timeout(120_000), format);
+    const { draft, usage } = await requestDraft(arts, gdelt, setup, research, AbortSignal.timeout(120_000));
     const done: Attempt = { draft, usage, research, secs: secs() };
     const sources = [
       ...research.notes.map((n) => ({ domain: n.domain, text: `${n.title}\n${n.text}` })),
@@ -122,7 +120,6 @@ export async function GET(req: NextRequest) {
   if (!user || !isOwnerEmail(user.email)) return new NextResponse("Not found", { status: 404 });
   const haiku = req.nextUrl.searchParams.get("engine") === "haiku";
   const setup = researchSetup(Number(req.nextUrl.searchParams.get("searches") ?? 3));
-  const format: StoryFormat = haiku && req.nextUrl.searchParams.get("format") === "brief" ? "brief" : "full";
   const key = geminiKey() ?? "";
   if (haiku && !process.env.ANTHROPIC_API_KEY) return new NextResponse("No Anthropic key set on this deployment.", { status: 500 });
   if (!haiku && !key) return new NextResponse("No Gemini key set on this deployment.", { status: 500 });
@@ -146,7 +143,7 @@ export async function GET(req: NextRequest) {
   const byId = new Map(((cands ?? []) as Cand[]).map((c) => [c.id, c]));
 
   const past = haiku ? await loadPastStories(db) : [];
-  const label = haiku ? `Haiku 5.5${format === "brief" ? " brief" : ""}, research first, max ${setup.maxSearches} searches` : `Gemini (${model})`;
+  const label = haiku ? `Haiku 5.5, research first, max ${setup.maxSearches} searches` : `Gemini (${model})`;
   const system = buildSystemPrompt().replace(/You have a web_search tool\./g, "You have a web search tool.");
   const enc = new TextEncoder();
   const head = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Model test</title>
@@ -173,10 +170,10 @@ export async function GET(req: NextRequest) {
             if (arts.length === 0) { send(`<h2>${esc(r.headline)}</h2><p class="bad">Source articles are gone, skipped.</p>`); return; }
             const gdelt = await fetchGdeltCoverage(arts[0].title).catch(() => []);
             const g = haiku
-              ? await haikuDraft(arts, gdelt, setup, past.filter((p) => p.slug !== r.slug), format)
+              ? await haikuDraft(arts, gdelt, setup, past.filter((p) => p.slug !== r.slug))
               : await geminiDraft(model, key, system, buildUserPrompt(arts, gdelt), grounded);
             if (g.usage) { cost += haikuCost(g.usage); searches += g.usage.searches; }
-            const gRep = checkDraft(g.draft, format);
+            const gRep = checkDraft(g.draft);
             haikuReports.push(hRep); gemReports.push(gRep);
             ok++; totalSecs += g.secs;
             if (g.draft) parsed++;

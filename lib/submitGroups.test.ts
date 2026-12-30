@@ -28,18 +28,17 @@ describe("submitGroups", () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-  it("keeps the brief mark on the right story when an earlier one has gone", async () => {
+  it("caps searches in the new setup and skips stories that have gone", async () => {
     vi.stubEnv("DRAFT_MODE", "research");
-    await submitGroups([["gone"], ["a"], ["b"]], { briefs: [false, false, true] });
-    expect(sent!.requests.map((r) => r.custom_id)).toEqual(["group-0", "group-1-brief"]);
-    expect(sent!.requests[1].params.system).toContain("short news briefs");
-    expect(sent!.requests[1].params.tools![0].max_uses).toBe(1);
+    await submitGroups([["gone"], ["a"], ["b"]]);
+    expect(sent!.requests.map((r) => r.custom_id)).toEqual(["group-0", "group-1"]);
+    expect(sent!.requests[0].params.model).toBe("claude-haiku-5-5");
     expect(sent!.requests[0].params.tools![0].max_uses).toBe(3);
     expect(saved.at(-1)!.candidate_groups).toEqual([["a"], ["b"]]);
   });
-  it("never writes briefs, and keeps the old model, while the new setup is off", async () => {
-    await submitGroups([["a"]], { briefs: [true] });
-    expect(sent!.requests[0].custom_id).toBe("group-0");
+  it("keeps the old model while the new setup is off", async () => {
+    await submitGroups([["a"]]);
     expect(sent!.requests[0].params.model).toBe("claude-haiku-4-5-20251001");
+    expect(sent!.requests[0].params.tools![0].max_uses).toBeUndefined();
   });
 });

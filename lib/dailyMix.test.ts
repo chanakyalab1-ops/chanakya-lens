@@ -12,22 +12,21 @@ describe("pickDailyMix", () => {
   it("shares the day between topics even when conflict is far better covered", () => {
     const l = [...make("s", 40, 20), ...make("p", 20, 10), ...make("t", 8, 3), ...make("r", 8, 3), ...make("c", 8, 2)];
     const m = pickDailyMix(l, map(l));
-    expect(m.full).toHaveLength(15);
-    expect(m.briefs).toHaveLength(10);
-    expect(new Set([...m.full, ...m.briefs]).size).toBe(25);
-    expect(m.full.slice(0, 3)).toEqual(["s0", "s1", "s2"]);
-    expect(topics(m.full).s).toBeLessThanOrEqual(6);
-    for (const k of ["t", "r", "c"]) expect(topics(m.full)[k]).toBeGreaterThanOrEqual(2);
+    expect(m).toHaveLength(15);
+    expect(new Set(m).size).toBe(15);
+    expect(m.slice(0, 3)).toEqual(["s0", "s1", "s2"]);
+    expect(topics(m).s).toBeLessThanOrEqual(6);
+    for (const k of ["t", "r", "c"]) expect(topics(m)[k]).toBeGreaterThanOrEqual(2);
   });
   it("fills from other topics when one runs out, and stays short on a thin day", () => {
     const l = [...make("s", 30, 9), ...make("t", 1, 2)];
-    expect(pickDailyMix(l, map(l)).full).toHaveLength(15);
+    expect(pickDailyMix(l, map(l))).toHaveLength(15);
     const few = make("p", 4, 3);
-    expect(pickDailyMix(few, map(few))).toEqual({ full: ["p0", "p1", "p2", "p3"], briefs: [] });
+    expect(pickDailyMix(few, map(few))).toEqual(["p0", "p1", "p2", "p3"]);
   });
-  it("skips repeats, and never makes a full story from one outlet, one country or an unknown topic", () => {
-    const l = [{ id: "s0", outlets: 9, countries: 5, similarTo: {} as never }, { id: "t0", outlets: 1, countries: 1, specialist: true }, { id: "s9", outlets: 1, countries: 1 }, { id: "o0", outlets: 8, countries: 4 }, { id: "p0", outlets: 2, countries: 1 }];
-    expect(pickDailyMix(l, map(l))).toEqual({ full: [], briefs: ["t0", "p0"] });
+  it("skips repeats, and never picks a story with one outlet, one country or an unknown topic", () => {
+    const l = [{ id: "s0", outlets: 9, countries: 5, similarTo: {} as never }, { id: "t0", outlets: 1, countries: 1 }, { id: "s9", outlets: 1, countries: 1 }, { id: "o0", outlets: 8, countries: 4 }, { id: "p0", outlets: 2, countries: 1 }];
+    expect(pickDailyMix(l, map(l))).toEqual([]);
   });
 });
 

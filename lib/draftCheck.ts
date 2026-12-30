@@ -15,7 +15,7 @@ export type DraftReport = {
 
 const CATEGORIES = ["Political", "Security & Conflict", "Trade & Tariffs", "Resources", "Tech & Regulation", "Sports & Power"];
 
-export function checkDraft(d: GeneratedDraft | null, format: "full" | "brief" = "full"): DraftReport {
+export function checkDraft(d: GeneratedDraft | null): DraftReport {
   const empty: DraftReport = { ok: false, problems: ["no usable draft"], headlineLen: 0, bodyWords: 0, impactNodes: 0, hasMove: false, hasOffLens: false, subjectCountries: 0 };
   if (!d || !d.headline || !d.body) return empty;
   const problems: string[] = [];
@@ -27,8 +27,7 @@ export function checkDraft(d: GeneratedDraft | null, format: "full" | "brief" = 
   if (/\bwill\b/i.test((d.impactNodes ?? []).map((n) => n.mechanism).join(" "))) problems.push('impact text uses "will"');
   if (!CATEGORIES.includes(d.category)) problems.push(`category "${d.category}" not allowed`);
   const bodyWords = d.body.trim().split(/\s+/).length;
-  if (format === "full" && bodyWords < 120) problems.push(`body only ${bodyWords} words`);
-  if (format === "brief" && (bodyWords < 35 || bodyWords > 120)) problems.push(`body ${bodyWords} words (brief: aim 60-100)`);
+  if (bodyWords < 120) problems.push(`body only ${bodyWords} words`);
   if (bodyWords > 700) problems.push(`body ${bodyWords} words (long)`);
   const badConf = (d.impactNodes ?? []).filter((n) => !["direct", "likely", "possible"].includes(n.confidence)).length;
   if (badConf) problems.push(`${badConf} impact node(s) with a bad confidence tag`);

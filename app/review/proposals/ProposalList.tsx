@@ -7,7 +7,7 @@ import type { Proposal } from '@/lib/auto-generate';
 import { timeAgo } from '../../admin/time';
 import { approveProposals, skipProposals } from '../proposalActions';
 import { GUESS_CATEGORIES } from '@/lib/categoryGuess';
-import { DAILY_BRIEFS, DAILY_FULL, pickDailyMix } from '@/lib/dailyMix';
+import { DAILY_STORIES, pickDailyMix } from '@/lib/dailyMix';
 
 const REPEAT_LABEL: Record<string, string> = {
   published: 'a published story',
@@ -18,38 +18,23 @@ const REPEAT_LABEL: Record<string, string> = {
 
 const ORDER: string[] = [...GUESS_CATEGORIES, 'Other'];
 
-export function ProposalList({ proposals, categories, weekly, briefsOn }: { proposals: Proposal[]; categories: Record<string, string>; weekly: Record<string, number>; briefsOn: boolean }) {
+export function ProposalList({ proposals, categories, weekly }: { proposals: Proposal[]; categories: Record<string, string>; weekly: Record<string, number> }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  // Ticked stories to write as a short brief instead of a full story.
-  const [briefs, setBriefs] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>('All');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const chosen = proposals.filter((p) => selected.has(p.id));
-  const briefCount = chosen.filter((p) => briefs.has(p.id)).length;
-  const fullCount = chosen.length - briefCount;
-  const tooMany = fullCount > DAILY_FULL || chosen.length > DAILY_FULL + DAILY_BRIEFS;
+  const tooMany = chosen.length > DAILY_STORIES;
   const countBy = (c: string) => proposals.filter((p) => categories[p.id] === c).length;
   const visible = filter === 'All' ? proposals : proposals.filter((p) => categories[p.id] === filter);
 
   function dailyMix() {
-    const mix = pickDailyMix(proposals, categories, DAILY_FULL, briefsOn ? DAILY_BRIEFS : 0);
-    setSelected(new Set([...mix.full, ...mix.briefs]));
-    setBriefs(new Set(mix.briefs));
-    const short = mix.full.length < DAILY_FULL || (briefsOn && mix.briefs.length < DAILY_BRIEFS);
-    setMessage(short ? { ok: true, text: `Only ${mix.full.length} full ${mix.full.length === 1 ? 'story' : 'stories'} and ${mix.briefs.length} briefs are well enough covered right now.` } : null);
-  }
-
-  function toggleBrief(id: string) {
-    setBriefs((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    const ids = pickDailyMix(proposals, categories);
+    setSelected(new Set(ids));
+    setMessage(ids.length < DAILY_STORIES ? { ok: true, text: `Only ${ids.length} ${ids.length === 1 ? 'story is' : 'stories are'} well enough covered right now.` } : null);
   }
 
   // The best three in each category, or the best three in the open one.
@@ -73,11 +58,10 @@ export function ProposalList({ proposals, categories, weekly, briefsOn }: { prop
     setMessage(null);
     startTransition(async () => {
       if (kind === 'approve') {
-        const res = await approveProposals(chosen.map((p) => p.candidateIds), chosen.map((p) => briefs.has(p.id)));
+        const res = await approveProposals(chosen.map((p) => p.candidateIds));
         if (res.ok) {
           setMessage({ ok: true, text: `Generating ${res.data.groupCount} ${res.data.groupCount === 1 ? 'story' : 'stories'}. Drafts show up in your review queue in 30 to 60 minutes.` });
           setSelected(new Set());
-          setBriefs(new Set());
           router.refresh();
         } else {
           setMessage({ ok: false, text: res.error });
@@ -87,7 +71,6 @@ export function ProposalList({ proposals, categories, weekly, briefsOn }: { prop
         if (res.ok) {
           setMessage({ ok: true, text: `Skipped ${chosen.length} ${chosen.length === 1 ? 'story' : 'stories'}.` });
           setSelected(new Set());
-          setBriefs(new Set());
           router.refresh();
         } else {
           setMessage({ ok: false, text: res.error });
@@ -113,8 +96,8 @@ export function ProposalList({ proposals, categories, weekly, briefsOn }: { prop
         style={{ background: 'var(--overlay)', borderColor: 'var(--border)' }}
       >
         <span className="font-mono text-[0.72rem] mr-auto" style={{ color: 'var(--text-on-ink)' }}>
-          {briefsOn ? `${fullCount} full · ${briefCount} brief` : `${chosen.length} selected`}
-          {tooMany ? ` (max ${DAILY_FULL} full)` : ''}
+          {chosen.length} selected
+          {tooMany ? ` (max ${DAILY_STORIES})` : ''}
         </span>
         <button
           type="button"
@@ -122,7 +105,7 @@ export function ProposalList({ proposals, categories, weekly, briefsOn }: { prop
           className="font-mono text-[0.68rem] uppercase tracking-wide px-3 py-2 rounded-sm border"
           style={{ borderColor: 'var(--brand-soft)', color: 'var(--text-on-ink)' }}
         >
-          {briefsOn ? `Today's mix ${DAILY_FULL} + ${DAILY_BRIEFS}` : `Today's mix ${DAILY_FULL}`}
+          Today&apos;s mix ({DAILY_STORIES})
         </button>
         <button
           type="button"
@@ -221,16 +204,6 @@ export function ProposalList({ proposals, categories, weekly, briefsOn }: { prop
                 </span>
               </button>
               <div className="px-4 pb-3 pl-12">
-                {briefsOn && isSelected && (
-                  <button
-                    type="button"
-                    onClick={() => toggleBrief(p.id)}
-                    className="block mb-2 font-mono text-[0.68rem] uppercase tracking-wide px-2.5 py-1.5 rounded-sm border"
-                    style={{ borderColor: 'var(--border)', color: 'var(--text-on-ink)' }}
-                  >
-                    {briefs.has(p.id) ? 'Brief · make it full' : 'Full story · make it a brief'}
-                  </button>
-                )}
                 {p.similarTo && (
                   <p className="text-[0.74rem] leading-snug mb-2" style={{ color: 'var(--developing)' }}>
                     ⚠ Looks like {REPEAT_LABEL[p.similarTo.state] ?? 'an existing story'}
