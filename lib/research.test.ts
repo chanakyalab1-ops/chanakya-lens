@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractArticleText, findPastCoverage, isPublicUrl, researchBlock, researchMany, researchStory, robotsAllow } from "./research";
-import { buildSystemPrompt, draftRequest, draftSetup, OLD_SETUP, researchSetup } from "./anthropic-server";
+import { buildSystemPrompt, draftRequest, draftSetup, OLD_SETUP, researchSetup, searchesFor } from "./anthropic-server";
 import { haikuCost } from "./draftCost";
 
 const para = "The ministry said on Monday that shipments through the port had resumed after a two-day halt, according to officials. ";
@@ -116,6 +116,18 @@ describe("drafting setup", () => {
     expect(r.system).toContain("hard limit of 2 searches");
     expect(researchSetup(NaN).maxSearches).toBe(3);
     expect(researchSetup(99).maxSearches).toBe(5);
+  });
+  it("spends fewer searches when more outlets were already read, but never zero", () => {
+    const read = (...d: string[]) => ({ notes: d.map((domain) => ({ domain, title: "t", text: "x" })), past: [], skipped: [] });
+    expect(searchesFor(null, 3)).toBe(3);
+    expect(searchesFor(read("a.com"), 3)).toBe(3);
+    expect(searchesFor(read("a.com", "a.com", "a.com"), 3)).toBe(3); // one outlet, three times
+    expect(searchesFor(read("a.com", "b.com"), 3)).toBe(2);
+    expect(searchesFor(read("a.com", "b.com", "c.com"), 3)).toBe(1);
+    expect(searchesFor(read("a.com", "b.com"), 1)).toBe(1);
+    const r = draftRequest(arts, [], researchSetup(3), read("a.com", "b.com", "c.com"));
+    expect(r.tools[0]).toMatchObject({ max_uses: 1 });
+    expect(r.system).toContain("hard limit of 1 search for");
   });
   it("still has the full editorial rules in both prompts", () => {
     for (const p of [buildSystemPrompt(), buildSystemPrompt(3)]) expect(p).toContain("CRITICAL EDITORIAL RULES");

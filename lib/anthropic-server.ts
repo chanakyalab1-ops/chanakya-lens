@@ -49,8 +49,16 @@ export function draftSetup(env: Record<string, string | undefined> = process.env
 
 const OPEN_RESEARCH = `You have a web_search tool. You are given source article titles, domains, URLs and, where the outlet's feed provided one, a short feed summary, but NOT the full article text. The feed summaries are a starting point, not enough on their own: use web_search to confirm the facts and fill what they leave out. A search or two is usually enough when the summaries already agree on the basics; search more only when they are thin or conflict. Do not draft from the headline alone. Ground every factual claim in what you actually find through search, not what seems plausible.`;
 
+// The more outlets we already read for free, the fewer paid searches a story
+// needs. At least one is always left, to check the latest state of the story.
+export function searchesFor(research: Research | null, max: number): number {
+  const outlets = new Set(research?.notes.map((n) => n.domain)).size;
+  return Math.min(max, outlets >= 3 ? 1 : outlets === 2 ? 2 : max);
+}
+
 function researchProcess(maxSearches: number): string {
-  return `You are given the source articles' titles, outlets and URLs, a short feed summary where there is one, and often <research_notes> with the text of some of the articles. Start from those notes. You also have a web_search tool with a hard limit of ${maxSearches} searches for this story, so spend them where they matter most:
+  const limit = `${maxSearches} ${maxSearches === 1 ? "search" : "searches"}`;
+  return `You are given the source articles' titles, outlets and URLs, a short feed summary where there is one, and often <research_notes> with the text of some of the articles. Start from those notes. You also have a web_search tool with a hard limit of ${limit} for this story, so spend them where they matter most:
 - first, the latest state of the story and the central fact, if the notes do not already have it from two independent outlets;
 - then a key number, name or date that is missing, or a point where the notes conflict.
 Search for specific things, not the headline again. If the notes already cover the story well, use fewer searches. If there are no notes, use the full limit. Ground every factual claim in the notes or in what your searches return, not in what seems plausible. Attribute a claim that only one side makes to that side.`;
@@ -251,6 +259,7 @@ function extractDraftFromTextBlocks(content: { type: string; text?: string }[]):
 // One drafting request, the same for a live draft and for a batch.
 export function draftRequest(articles: SourceArticle[], gdelt: GdeltArticle[], setup: DraftSetup, research: Research | null) {
   const capped = setup.maxSearches !== null;
+  const searches = setup.maxSearches === null ? null : searchesFor(research, setup.maxSearches);
   return {
     model: setup.model,
     // Web search results and the model's research turns count against
@@ -262,9 +271,9 @@ export function draftRequest(articles: SourceArticle[], gdelt: GdeltArticle[], s
     max_tokens: capped ? 16000 : 8000,
     // Haiku 5.5 thinks by default; low effort keeps that small.
     ...(capped ? { output_config: { effort: "low" } } : {}),
-    system: buildSystemPrompt(setup.maxSearches),
+    system: buildSystemPrompt(searches),
     messages: [{ role: "user", content: buildUserPrompt(articles, gdelt, capped ? (research ?? NO_RESEARCH) : null) }],
-    tools: [{ type: "web_search_20250305", name: "web_search", ...(capped ? { max_uses: setup.maxSearches } : {}) }],
+    tools: [{ type: "web_search_20250305", name: "web_search", ...(capped ? { max_uses: searches } : {}) }],
   };
 }
 
