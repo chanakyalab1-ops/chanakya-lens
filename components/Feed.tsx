@@ -4,6 +4,7 @@ import FollowingRow from "@/components/FollowingRow";
 import { questionFor } from "@/lib/homeQuestions";
 import { storyCoverage, coverageLabel, coverageFinding } from "@/lib/coverageBar";
 import { useState, useMemo, useEffect } from "react";
+import FirstVisitIntro from "./FirstVisitIntro";
 import Link from "next/link";
 import CaughtUp from "@/components/CaughtUp";
 import Image from "next/image";
@@ -161,7 +162,7 @@ function CategoryBadge({ category }: { category: string }) {
 }
 function ImpactLegend() {
   return (
-    <div className="flex items-center gap-3 font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink-dim)" }}>
       <span className="uppercase tracking-wide">Affects you if:</span>
       {(["direct", "likely", "possible"] as const).map((level) => (
         <span key={level} className="flex items-center gap-1" title={dotLabel[level]}>
@@ -169,6 +170,10 @@ function ImpactLegend() {
           <span className="capitalize">{level}</span>
         </span>
       ))}
+      <span className="opacity-50" aria-hidden>·</span>
+      <span>Bar: where the reporting comes from</span>
+      <span className="opacity-50" aria-hidden>·</span>
+      <span>Off-Lens: your region missed it</span>
     </div>
   );
 }
@@ -835,6 +840,7 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
       )}
       <main className="max-w-7xl mx-auto px-4 pb-16 lg:grid lg:grid-cols-[1fr_280px] lg:gap-6 lg:items-start">
         <div>
+          {showRails && <FirstVisitIntro />}
           {(hero || signalStories.length > 0) && (
             <div className={signalStories.length > 0 ? "mt-3 lg:grid lg:grid-cols-[280px_1fr] lg:gap-4 lg:items-start" : "mt-3"}>
               {signalStories.length > 0 && <SignalPanel stories={signalStories} moreCount={todayCount} moreLabel={windowLabel ? `More from the ${windowLabel}` : undefined} />}
