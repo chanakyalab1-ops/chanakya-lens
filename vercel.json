@@ -9,6 +9,10 @@
       "schedule": "0 */4 * * *"
     },
     {
+      "path": "/api/more-sources",
+      "schedule": "20 */4 * * *"
+    },
+    {
       "path": "/api/auto-generate",
       "schedule": "30 */4 * * *"
     },

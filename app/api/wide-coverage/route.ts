@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { sendAlert } from "@/lib/alerts";
 import { findCoverage, loadCountries } from "@/lib/wideCoverage";
 import { summarise, type StoryCoverage } from "@/lib/coverageSummary";
+import { translateStory, type Terms } from "@/lib/foreignTerms";
 import { judgeHeadlines, verdictKey } from "@/lib/sameStory";
 import { refreshAfterStoryUpdates } from "@/lib/siteRefresh";
 
@@ -35,7 +36,21 @@ export async function GET(req: NextRequest) {
   if (stories.length === 0) return NextResponse.json({ stories: 0 });
 
   const signal = AbortSignal.timeout(200_000);
-  const targets = stories.map((s) => ({ id: s.slug, articles: [{ title: s.headline, summary: s.dek }, ...(s.sources ?? []).map((x) => ({ title: x.title }))] }));
+  // The words to look for in other languages: asked once per story, then kept.
+  const terms = new Map<string, Terms>();
+  let checkError: string | undefined;
+  for (let i = 0; i < stories.length; i += 10) {
+    await Promise.all(
+      stories.slice(i, i + 10).map(async (s) => {
+        try {
+          terms.set(s.slug, s.coverage?.terms ?? (await translateStory({ headline: s.headline, summary: s.dek }, AbortSignal.timeout(20_000))));
+        } catch (e) {
+          checkError ??= e instanceof Error ? e.message : "Unknown error"; // tried again next run
+        }
+      }),
+    );
+  }
+  const targets = stories.map((s) => ({ id: s.slug, articles: [{ title: s.headline, summary: s.dek }, ...(s.sources ?? []).map((x) => ({ title: x.title }))], terms: terms.get(s.slug) }));
   const [{ found, files, articles }, byDomain] = await Promise.all([findCoverage(targets, HOURS, signal), loadCountries(signal)]);
   if (articles === 0) {
     await sendAlert("wide-coverage", "GDELT's article files could not be read, so no coverage was added.");
@@ -46,12 +61,13 @@ export async function GET(req: NextRequest) {
   const failed: string[] = [];
   const at = new Date().toISOString();
   let judged = 0;
-  let checkError: string | undefined;
   const update = async (s: Row) => {
     const all = found.get(s.slug) ?? [];
-    if (all.length < MIN_OUTLETS) return;
     const before = s.coverage ?? null;
-    const r = await judgeHeadlines({ headline: s.headline, summary: s.dek }, all.map((f) => f.title), before?.verdicts ?? {}, signal);
+    const words = terms.get(s.slug);
+    const newWords = !!words && !before?.terms;
+    if (all.length < MIN_OUTLETS && !newWords) return;
+    const r = await judgeHeadlines({ headline: s.headline, summary: s.dek }, all.length < MIN_OUTLETS ? [] : all.map((f) => f.title), before?.verdicts ?? {}, signal);
     judged += r.judged;
     checkError ??= r.error;
     const list = all.filter((f) => r.verdicts[verdictKey(f.title)] === 1);
@@ -61,11 +77,12 @@ export async function GET(req: NextRequest) {
     const better = list.length >= MIN_OUTLETS && (list.length > (before?.outlets ?? 0) || !before?.verdicts);
     let row: Record<string, unknown>;
     if (better) {
-      const coverage = { ...summarise(list, byDomain, at), verdicts };
+      const coverage = { ...summarise(list, byDomain, at), verdicts, ...(words ? { terms: words } : {}) };
       row = { coverage, off_lens_countries: coverage.countries };
-    } else if (r.judged > 0) {
-      // Nothing better to show, but remember what was judged.
-      row = { coverage: before?.verdicts ? { ...before, verdicts } : { outlets: 0, reports: 0, countries: {}, items: [], at, verdicts } };
+    } else if (r.judged > 0 || newWords) {
+      // Nothing better to show, but remember what was asked and judged.
+      const kept = before?.verdicts ? before : { outlets: 0, reports: 0, countries: {}, items: [], at };
+      row = { coverage: { ...kept, verdicts, ...(words ? { terms: words } : {}) } };
       // A list from before the check that failed it must not stay on the map.
       if (before && !before.verdicts) row.off_lens_countries = {};
     } else return;
@@ -76,6 +93,6 @@ export async function GET(req: NextRequest) {
   for (let i = 0; i < stories.length; i += 8) await Promise.all(stories.slice(i, i + 8).map(update));
   refreshAfterStoryUpdates(changed);
   if (failed.length) await sendAlert("wide-coverage", `Could not save ${failed.length}: ${failed.slice(0, 3).join("; ")}`);
-  if (checkError) await sendAlert("wide-coverage", `Some headlines could not be checked, so they were left out: ${checkError}`);
+  if (checkError) await sendAlert("wide-coverage", `Some headlines or languages could not be checked, so they were left out: ${checkError}`);
   return NextResponse.json({ stories: stories.length, files, articles, judged, updated: changed.length, failed: failed.length });
 }

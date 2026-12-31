@@ -17,7 +17,7 @@ describe("GDELT files", () => {
   });
   it("keeps English articles and survives broken lines", () => {
     const gz = gzipSync([line("Good story", "www.A.com"), line("Hola", "b.es", { lang: "es" }), '{"lang": "en", broken', line("Copy", "c.com", { url: "http://c.com/news/279534439/x" })].join("\n"));
-    expect(parseArticleList(gz)).toEqual([{ title: "Good story", url: "https://www.A.com/a", domain: "a.com", summary: "" }]);
+    expect(parseArticleList(gz)).toEqual([{ title: "Good story", url: "https://www.A.com/a", domain: "a.com", summary: "", at: "x" }]);
   });
   it("reads the country list", () => expect(parseCountries("a.it\tIT\tItaly\nbad\n").get("a.it")).toBe("Italy"));
 });
