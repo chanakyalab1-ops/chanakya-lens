@@ -4,7 +4,7 @@ import type { Found } from "./wideCoverage";
 export type CoverageItem = { title: string; url: string; domain: string; country: string | null };
 // `reports` counts different headlines: many outlets reprint one agency story,
 // so the outlet count alone would overstate how much separate reporting exists.
-export type StoryCoverage = { outlets: number; reports: number; countries: Record<string, number>; items: CoverageItem[]; at: string };
+export type StoryCoverage = { outlets: number; reports: number; countries: Record<string, number>; items: CoverageItem[]; at: string; verdicts?: Record<string, 0 | 1> };
 
 const MAX_ITEMS = 60;
 

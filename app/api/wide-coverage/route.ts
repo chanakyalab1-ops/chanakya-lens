@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { sendAlert } from "@/lib/alerts";
 import { findCoverage, loadCountries } from "@/lib/wideCoverage";
 import { summarise, type StoryCoverage } from "@/lib/coverageSummary";
+import { judgeHeadlines, verdictKey } from "@/lib/sameStory";
 import { refreshAfterStoryUpdates } from "@/lib/siteRefresh";
 
 export const maxDuration = 300;
@@ -13,7 +14,8 @@ const MIN_OUTLETS = 3;
 type Row = { slug: string; headline: string; dek: string | null; sources: { title: string }[] | null; coverage?: StoryCoverage | null };
 
 // Every two hours: finds all the outlets that ran each recent story and puts
-// them on its page. Free, and no AI. Needs supabase/wide-coverage.sql.
+// them on its page. A headline is shown only once a small model has confirmed it
+// is the same story; each headline is judged once, then remembered. Needs supabase/wide-coverage.sql.
 export async function GET(req: NextRequest) {
   if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -43,16 +45,37 @@ export async function GET(req: NextRequest) {
   const changed: string[] = [];
   const failed: string[] = [];
   const at = new Date().toISOString();
-  for (const s of stories) {
-    const list = found.get(s.slug) ?? [];
-    // Old reports slide out of the window, so only ever replace with a fuller list.
-    if (list.length < MIN_OUTLETS || list.length <= (s.coverage?.outlets ?? 0)) continue;
-    const coverage = summarise(list, byDomain, at);
-    const { error: e } = await db.from("stories").update({ coverage, off_lens_countries: coverage.countries }).eq("slug", s.slug);
+  let judged = 0;
+  let checkError: string | undefined;
+  const update = async (s: Row) => {
+    const all = found.get(s.slug) ?? [];
+    if (all.length < MIN_OUTLETS) return;
+    const before = s.coverage ?? null;
+    const r = await judgeHeadlines({ headline: s.headline, summary: s.dek }, all.map((f) => f.title), before?.verdicts ?? {}, signal);
+    judged += r.judged;
+    checkError ??= r.error;
+    const list = all.filter((f) => r.verdicts[verdictKey(f.title)] === 1);
+    const verdicts = { ...before?.verdicts, ...r.verdicts };
+    // Old reports slide out of the window, so only ever replace with a fuller
+    // list, unless the saved one was made before headlines were checked.
+    const better = list.length >= MIN_OUTLETS && (list.length > (before?.outlets ?? 0) || !before?.verdicts);
+    let row: Record<string, unknown>;
+    if (better) {
+      const coverage = { ...summarise(list, byDomain, at), verdicts };
+      row = { coverage, off_lens_countries: coverage.countries };
+    } else if (r.judged > 0) {
+      // Nothing better to show, but remember what was judged.
+      row = { coverage: before?.verdicts ? { ...before, verdicts } : { outlets: 0, reports: 0, countries: {}, items: [], at, verdicts } };
+      // A list from before the check that failed it must not stay on the map.
+      if (before && !before.verdicts) row.off_lens_countries = {};
+    } else return;
+    const { error: e } = await db.from("stories").update(row).eq("slug", s.slug);
     if (e) failed.push(`${s.slug}: ${e.message}`);
-    else changed.push(s.slug);
-  }
+    else if (better || (before && !before.verdicts)) changed.push(s.slug);
+  };
+  for (let i = 0; i < stories.length; i += 8) await Promise.all(stories.slice(i, i + 8).map(update));
   refreshAfterStoryUpdates(changed);
   if (failed.length) await sendAlert("wide-coverage", `Could not save ${failed.length}: ${failed.slice(0, 3).join("; ")}`);
-  return NextResponse.json({ stories: stories.length, files, articles, updated: changed.length, failed: failed.length });
+  if (checkError) await sendAlert("wide-coverage", `Some headlines could not be checked, so they were left out: ${checkError}`);
+  return NextResponse.json({ stories: stories.length, files, articles, judged, updated: changed.length, failed: failed.length });
 }
