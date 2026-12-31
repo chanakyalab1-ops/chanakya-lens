@@ -6,7 +6,7 @@ const shade = ["var(--brand-soft)", "var(--text-on-ink-dim)", "var(--developing)
 
 // A thin strip saying where the reporting comes from: above the tab bar on phones, along the
 // bottom of the screen on PC. Tap to jump to the full sources; it steps aside once they are on screen.
-export function CoverageStrip({ parts, text, sources }: { parts: { country: string; pct: number }[]; text: string; sources: number }) {
+export function CoverageStrip({ parts, text, sources, outlets }: { parts: { country: string; pct: number }[]; text: string; sources: number; outlets?: number }) {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     const el = document.getElementById("sources");
@@ -27,7 +27,7 @@ export function CoverageStrip({ parts, text, sources }: { parts: { country: stri
         {parts.map((p, i) => <span key={p.country} style={{ width: `${p.pct}%`, background: shade[i] ?? shade[3] }} />)}
       </span>
       <span className="flex-1 md:flex-none md:max-w-[60ch] truncate font-mono text-[0.6875rem]" style={{ color: "var(--text-on-ink)" }}>{text}</span>
-      <span className="font-mono text-[0.6875rem] uppercase shrink-0" style={{ color: "var(--brand-soft)" }}>{sources} sources ↓</span>
+      <span className="font-mono text-[0.6875rem] uppercase shrink-0" style={{ color: "var(--brand-soft)" }}>{outlets && outlets > sources ? `${outlets} outlets` : `${sources} sources`} ↓</span>
     </a>
   );
 }

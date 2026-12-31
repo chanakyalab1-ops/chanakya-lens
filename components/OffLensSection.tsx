@@ -1,5 +1,4 @@
 "use client";
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLensPlus } from "@/lib/useLensPlus";
 
@@ -45,36 +44,18 @@ export function OffLensSection({
   subjectCountries,
   offLens,
   offLensCountries,
-  headline,
   gated,
 }: {
   sources?: { sourceCountry: string | null; domain: string; title: string; url: string }[];
   subjectCountries?: string[];
   offLens?: string;
   offLensCountries?: Record<string, number>;
-  headline?: string;
   gated?: boolean;
 }) {
   const member = useLensPlus();
   const capped = !!gated && member !== true;
   const chipMax = capped ? FREE_LIMIT : CHIP_LIMIT;
   const countryMax = capped ? FREE_LIMIT : COUNTRY_LIMIT;
-  const [liveCountries, setLiveCountries] = useState<Record<string, number> | null>(null);
-
-  useEffect(() => {
-    if (!headline) return;
-    fetch(`/api/gdelt-coverage?q=${encodeURIComponent(headline)}`)
-      .then((r) => r.ok ? r.json() : {})
-      .then((data: Record<string, number>) => {
-        const filtered: Record<string, number> = {};
-        for (const [k, v] of Object.entries(data)) {
-          if (k && k !== "Unknown" && !NON_COUNTRIES.has(k)) filtered[k] = v;
-        }
-        if (Object.keys(filtered).length > 0) setLiveCountries(filtered);
-      })
-      .catch(() => {});
-  }, [headline]);
-
   const validSources = (sources ?? []).filter(
     (s) => s.sourceCountry && s.sourceCountry !== "unknown" && s.sourceCountry !== "" && !NON_COUNTRIES.has(s.sourceCountry)
   );
@@ -90,17 +71,16 @@ export function OffLensSection({
       )
     : null;
 
-  // Prefer live GDELT > stored GDELT > ingested source counts
-  const usingGdelt = !!(liveCountries || (storedCounts && Object.keys(storedCounts).length > 0));
+  // The wider count of outlets when we have one, else the story's own sources.
+  const usingGdelt = !!storedCounts && Object.keys(storedCounts).length > 0;
   const sourceCounts: Record<string, number> =
-    liveCountries ??
     (storedCounts && Object.keys(storedCounts).length > 0 ? storedCounts : null) ??
     ingestedCounts;
 
   const total = Object.values(sourceCounts).reduce((a, b) => a + b, 0);
   const sorted = Object.entries(sourceCounts).sort((a, b) => b[1] - a[1]);
   const subjectSet = new Set((subjectCountries ?? []).filter((c) => !NON_COUNTRIES.has(c)));
-  const coveredSet = new Set(Object.keys(sourceCounts));
+  const coveredSet = new Set([...Object.keys(sourceCounts), ...Object.keys(ingestedCounts)]);
   const missing = [...subjectSet].filter((c) => !coveredSet.has(c));
 
   const chipSources = (sources ?? []).filter((s) => s.domain);
@@ -120,7 +100,7 @@ export function OffLensSection({
         <div className="mb-6">
           <div className="font-mono text-[0.6875rem] uppercase tracking-widest mb-3" style={{ color: "var(--text-on-ink-dim)" }}>
             {usingGdelt
-              ? `${total} articles · ${sorted.length} countries`
+              ? `${total} outlets · ${sorted.length} countries`
               : `${chipSources.length} source${chipSources.length !== 1 ? "s" : ""} reviewed`}
           </div>
           <div className="space-y-2.5">
@@ -196,7 +176,7 @@ export function OffLensSection({
 
       {(total > 0 || chipSources.length > 0) && (
         <p className="text-[0.6875rem] leading-snug mb-5" style={{ color: "var(--text-on-ink-dim)" }}>
-          This map shows only the sources we found for this story. A country listed as missing may still have covered it, in an outlet or language we did not see.{" "}
+          This map shows only the outlets we found for this story. A country listed as missing may still have covered it, in an outlet or language we did not see.{" "}
           <a href="/how-we-rate" className="underline">How to read this</a>
         </p>
       )}

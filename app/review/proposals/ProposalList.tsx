@@ -7,8 +7,7 @@ import type { Proposal } from '@/lib/auto-generate';
 import { timeAgo } from '../../admin/time';
 import { approveProposals, skipProposals } from '../proposalActions';
 import { GUESS_CATEGORIES } from '@/lib/categoryGuess';
-
-const MAX_PER_APPROVAL = 15;
+import { DAILY_STORIES, pickDailyMix } from '@/lib/dailyMix';
 
 const REPEAT_LABEL: Record<string, string> = {
   published: 'a published story',
@@ -28,8 +27,15 @@ export function ProposalList({ proposals, categories, weekly }: { proposals: Pro
   const [pending, startTransition] = useTransition();
 
   const chosen = proposals.filter((p) => selected.has(p.id));
+  const tooMany = chosen.length > DAILY_STORIES;
   const countBy = (c: string) => proposals.filter((p) => categories[p.id] === c).length;
   const visible = filter === 'All' ? proposals : proposals.filter((p) => categories[p.id] === filter);
+
+  function dailyMix() {
+    const ids = pickDailyMix(proposals, categories);
+    setSelected(new Set(ids));
+    setMessage(ids.length < DAILY_STORIES ? { ok: true, text: `Only ${ids.length} ${ids.length === 1 ? 'story is' : 'stories are'} well enough covered right now.` } : null);
+  }
 
   // The best three in each category, or the best three in the open one.
   function topThree() {
@@ -91,7 +97,16 @@ export function ProposalList({ proposals, categories, weekly }: { proposals: Pro
       >
         <span className="font-mono text-[0.72rem] mr-auto" style={{ color: 'var(--text-on-ink)' }}>
           {chosen.length} selected
+          {tooMany ? ` (max ${DAILY_STORIES})` : ''}
         </span>
+        <button
+          type="button"
+          onClick={dailyMix}
+          className="font-mono text-[0.68rem] uppercase tracking-wide px-3 py-2 rounded-sm border"
+          style={{ borderColor: 'var(--brand-soft)', color: 'var(--text-on-ink)' }}
+        >
+          Today&apos;s mix ({DAILY_STORIES})
+        </button>
         <button
           type="button"
           onClick={() => setSelected(new Set(proposals.slice(0, 5).map((p) => p.id)))}
@@ -119,7 +134,7 @@ export function ProposalList({ proposals, categories, weekly }: { proposals: Pro
         </button>
         <button
           type="button"
-          disabled={chosen.length === 0 || chosen.length > MAX_PER_APPROVAL || pending}
+          disabled={chosen.length === 0 || tooMany || pending}
           onClick={() => run('approve')}
           className="text-[0.82rem] font-semibold px-4 py-2 rounded-sm disabled:opacity-40"
           style={{ background: 'var(--brand-soft)', color: 'var(--on-brand)' }}

@@ -5,7 +5,9 @@
 // reports a feed failing repeatedly, fix its URL or drop it here.
 // `sports: true` feeds are mostly match coverage; only headlines where sport meets
 // power (see isSportsPower) are kept from them.
-export type RssFeed = { domain: string; country: string; url: string; sports?: boolean };
+// `topic` marks a specialist outlet. General news feeds are mostly politics and
+// conflict, so these are what fill trade, resources and technology.
+export type RssFeed = { domain: string; country: string; url: string; sports?: boolean; topic?: "Trade & Tariffs" | "Resources" | "Tech & Regulation" };
 
 export const RSS_FEEDS: RssFeed[] = [
   { domain: "bbc.com", country: "United Kingdom", url: "http://feeds.bbci.co.uk/news/world/rss.xml" },
@@ -114,4 +116,38 @@ export const RSS_FEEDS: RssFeed[] = [
   { domain: "thehindu.com", country: "India", url: "https://www.thehindu.com/sport/feeder/default.rss", sports: true },
   { domain: "espn.com", country: "United States", url: "https://www.espn.com/espn/rss/news", sports: true },
   { domain: "france24.com", country: "France", url: "https://www.france24.com/en/sport/rss", sports: true },
+  // General outlets added December 2026.
+  { domain: "euractiv.com", country: "Belgium", url: "https://www.euractiv.com/feed/" },
+  { domain: "semafor.com", country: "United States", url: "https://www.semafor.com/rss.xml" },
+  // Specialist outlets, checked December 2026.
+  { domain: "mining.com", country: "Canada", url: "https://www.mining.com/feed/", topic: "Resources" },
+  { domain: "northernminer.com", country: "Canada", url: "https://www.northernminer.com/feed/", topic: "Resources" },
+  { domain: "eia.gov", country: "United States", url: "https://www.eia.gov/rss/todayinenergy.xml", topic: "Resources" },
+  { domain: "oilprice.com", country: "United States", url: "https://oilprice.com/rss/main", topic: "Resources" },
+  { domain: "rigzone.com", country: "United States", url: "https://www.rigzone.com/news/rss/rigzone_latest.aspx", topic: "Resources" },
+  { domain: "naturalgasintel.com", country: "United States", url: "https://www.naturalgasintel.com/feed/", topic: "Resources" },
+  { domain: "world-nuclear-news.org", country: "United Kingdom", url: "https://www.world-nuclear-news.org/rss", topic: "Resources" },
+  { domain: "energymonitor.ai", country: "United Kingdom", url: "https://www.energymonitor.ai/feed/", topic: "Resources" },
+  { domain: "carbonbrief.org", country: "United Kingdom", url: "https://www.carbonbrief.org/feed/", topic: "Resources" },
+  { domain: "world-grain.com", country: "United States", url: "https://www.world-grain.com/rss/articles", topic: "Resources" },
+  { domain: "freightwaves.com", country: "United States", url: "https://www.freightwaves.com/feed", topic: "Trade & Tariffs" },
+  { domain: "gcaptain.com", country: "United States", url: "https://gcaptain.com/feed/", topic: "Trade & Tariffs" },
+  { domain: "splash247.com", country: "Singapore", url: "https://splash247.com/feed/", topic: "Trade & Tariffs" },
+  { domain: "hellenicshippingnews.com", country: "Greece", url: "https://www.hellenicshippingnews.com/feed/", topic: "Trade & Tariffs" },
+  { domain: "theloadstar.com", country: "United Kingdom", url: "https://theloadstar.com/feed/", topic: "Trade & Tariffs" },
+  { domain: "supplychaindive.com", country: "United States", url: "https://www.supplychaindive.com/feeds/news/", topic: "Trade & Tariffs" },
+  { domain: "theregister.com", country: "United Kingdom", url: "https://www.theregister.com/headlines.atom", topic: "Tech & Regulation" },
+  { domain: "techcrunch.com", country: "United States", url: "https://techcrunch.com/feed/", topic: "Tech & Regulation" },
+  { domain: "arstechnica.com", country: "United States", url: "https://feeds.arstechnica.com/arstechnica/index", topic: "Tech & Regulation" },
+  { domain: "restofworld.org", country: "United States", url: "https://restofworld.org/feed/latest/", topic: "Tech & Regulation" },
+  { domain: "digitimes.com", country: "Taiwan", url: "https://www.digitimes.com/rss/daily.xml", topic: "Tech & Regulation" },
+  { domain: "eetimes.com", country: "United States", url: "https://www.eetimes.com/feed/", topic: "Tech & Regulation" },
+  { domain: "electronicsweekly.com", country: "United Kingdom", url: "https://www.electronicsweekly.com/feed/", topic: "Tech & Regulation" },
+  { domain: "datacenterdynamics.com", country: "United Kingdom", url: "https://www.datacenterdynamics.com/en/rss/", topic: "Tech & Regulation" },
+  { domain: "techinasia.com", country: "Singapore", url: "https://www.techinasia.com/feed", topic: "Tech & Regulation" },
+  { domain: "medianama.com", country: "India", url: "https://www.medianama.com/feed/", topic: "Tech & Regulation" },
+  { domain: "cyberscoop.com", country: "United States", url: "https://cyberscoop.com/feed/", topic: "Tech & Regulation" },
+  { domain: "therecord.media", country: "United States", url: "https://therecord.media/feed", topic: "Tech & Regulation" },
 ];
+
+export const TOPIC_BY_DOMAIN = new Map(RSS_FEEDS.filter((f) => f.topic).map((f) => [f.domain, f.topic!] as const));

@@ -71,7 +71,7 @@ export default function FirstVisitIntro() {
         </li>
         <li className="flex gap-2">
           <span aria-hidden className="mt-0.5 h-fit shrink-0 self-start whitespace-nowrap rounded-full border px-1.5 py-px font-mono text-[0.625rem] uppercase leading-none" style={{ borderColor: "var(--brand-soft)", color: "var(--brand-soft)" }}>Off-Lens</span>
-          <span><b>Off-Lens means your region missed it.</b> Pick where you read from on the home page.</span>
+          <span><b>Off-Lens means we found no outlet from your region covering it.</b> Pick where you read from on the home page.</span>
         </li>
       </ul>
     </section>

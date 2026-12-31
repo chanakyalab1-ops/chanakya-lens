@@ -9,6 +9,8 @@ const MAX_AGE_HOURS = 72;
 // Some outlets 403 anything that does not look like a browser.
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+// The specialist feeds added in December 2026 are read under our real name.
+const BOT_USER_AGENT = "Mozilla/5.0 (compatible; ChanakyaLensBot/1.0; +https://chanakyalens.com)";
 
 export type RssItem = { title: string; url: string; publishedAt: string | null; summary: string | null };
 
@@ -88,7 +90,7 @@ export function parseFeed(xml: string): RssItem[] {
 async function fetchFeed(feed: RssFeed): Promise<RssItem[]> {
   const res = await fetch(feed.url, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    headers: { "user-agent": USER_AGENT, accept: "application/rss+xml, application/xml, text/xml, */*" },
+    headers: { "user-agent": feed.topic ? BOT_USER_AGENT : USER_AGENT, accept: "application/rss+xml, application/xml, text/xml, */*" },
     redirect: "follow",
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

@@ -46,7 +46,8 @@ export async function askLens(rawQuestion: string, mode: 'ask' | 'check' = 'ask'
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: mode === 'check' ? 400 : 500, system, messages: [{ role: 'user', content: prompt }] }),
+    // It thinks before answering and that counts towards max_tokens; the prompt sets the answer's length.
+    body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 4000, output_config: { effort: 'low' }, system, messages: [{ role: 'user', content: prompt }] }),
   });
   if (!res.ok) return { ok: false, error: 'Could not answer right now. Try again.' };
   const data = (await res.json()) as { content?: { type: string; text?: string }[] };

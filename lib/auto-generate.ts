@@ -1,8 +1,12 @@
 ﻿import { supabaseServer } from '@/lib/supabase-server';
-import { suggestClusters, attachRelated, coverageOf, pickSources, jaccard, tokenize, type Candidate } from '@/lib/clustering';
+import { TOPIC_BY_DOMAIN } from '@/lib/rssFeeds';
+import { clusterStories } from '@/lib/storyClusters';
+import { coverageOf, pickSources, MAX_SOURCES_FOR_STORY, jaccard, tokenize, type Candidate } from '@/lib/clustering';
 import { fetchRelatedArticles } from '@/lib/thenewsapi';
 import { describePlan, getBacklog, planGeneration, readBufferSettings } from '@/lib/pipelineBuffer';
-import { submitBatchGeneration } from '@/lib/anthropic-server';
+import { draftSetup, submitBatchGeneration } from '@/lib/anthropic-server';
+import { researchMany } from '@/lib/research';
+import { loadPastStories } from '@/lib/pastStories';
 import { TRUSTED_DOMAINS } from '@/lib/trustedDomains';
 import { findSimilarStory, type KnownStory, type SimilarStory } from './duplicates';
 import { loadKnownStories } from './knownStories';
@@ -29,6 +33,7 @@ type ScorableCandidate = { title: string | null; domain: string; seen_date: stri
 function scoreCandidate(c: ScorableCandidate): number {
   let score = 0;
   if (TRUSTED_DOMAINS.has(c.domain)) score += 30;
+  else if (TOPIC_BY_DOMAIN.has(c.domain)) score += 15;
 
   // A null/empty title (bad ingest row) must never throw here -- one
   // malformed candidate out of hundreds previously killed the entire batch
@@ -101,15 +106,24 @@ export function toProposal(ids: string[], rows: Map<string, CandidateRow>): Prop
 }
 
 async function loadCandidates(supabase: ReturnType<typeof supabaseServer>): Promise<CandidateRow[]> {
-  const { data, error } = await supabase
-    .from('story_candidates')
-    .select(CANDIDATE_COLUMNS)
-    .eq('status', 'pending')
-    .or(`seen_date.gte.${new Date(Date.now() - 96 * 60 * 60 * 1000).toISOString()},seen_date.is.null`)
-    .order('seen_date', { ascending: false })
-    .limit(1000);
-  if (error) throw new Error(`Failed to load candidates: ${error.message}`);
-  return (data ?? []) as CandidateRow[];
+  // The database returns at most 1000 rows a time, and 1000 is under a day of
+  // news. Reading further back is what gives a story its full list of outlets.
+  const since = new Date(Date.now() - 96 * 60 * 60 * 1000).toISOString();
+  const page = (n: number) =>
+    supabase
+      .from('story_candidates')
+      .select(CANDIDATE_COLUMNS)
+      .eq('status', 'pending')
+      .or(`seen_date.gte.${since},seen_date.is.null`)
+      .order('seen_date', { ascending: false })
+      .order('id')
+      .range(n * 1000, n * 1000 + 999);
+  const all: CandidateRow[] = [];
+  for (const { data, error } of await Promise.all([page(0), page(1), page(2)])) {
+    if (error) throw new Error(`Failed to load candidates: ${error.message}`);
+    all.push(...((data ?? []) as CandidateRow[]));
+  }
+  return [...new Map(all.map((c) => [c.id, c])).values()];
 }
 
 // Marks each group that repeats a story we already have (published, in review,
@@ -150,7 +164,7 @@ export function buildGroups(
 
   // Cluster the whole pool, not just the high scorers: a story's source count
   // is how many outlets covered it, and regional outlets score low alone.
-  const allClusters = suggestClusters(pool as unknown as (Candidate & { id: string })[]);
+  const allClusters = clusterStories(pool as unknown as (Candidate & { id: string })[]);
   // Remember every article's cluster, including clusters filtered out below,
   // so leftovers of a rejected cluster become at most one story.
   const clusterOf = new Map<string, string>(allClusters.flatMap((c) => c.candidateIds.map((id) => [id, c.key] as const)));
@@ -191,16 +205,30 @@ export function buildGroups(
   return { groups, pool };
 }
 
+// Specialist stories are carried by one or two outlets, so a list ranked by
+// outlets never reaches them. This adds the best of what the main list left out.
+export function specialistGroups(pool: CandidateRow[], taken: string[][], limit: number): string[][] {
+  const used = new Set(taken.flat());
+  const left = pool.filter((c) => TOPIC_BY_DOMAIN.has(c.domain) && !used.has(c.id));
+  return (['Resources', 'Trade & Tariffs', 'Tech & Regulation'] as const).flatMap(
+    (topic) =>
+      buildGroups(
+        left.filter((c) => TOPIC_BY_DOMAIN.get(c.domain) === topic),
+        Math.ceil(limit / 3),
+      ).groups,
+  );
+}
+
 // The stories worth generating right now, best first. Costs nothing.
 export async function proposeStories(limit = 20): Promise<Proposal[]> {
   const supabase = supabaseServer();
   const [candidates, known] = await Promise.all([loadCandidates(supabase), loadKnownStories(supabase)]);
-  const { groups, pool } = buildGroups(candidates, limit);
-  // Free top-up from articles we already hold; no paid lookups just to browse.
-  const grouped = attachRelated(groups, pool as unknown as (Candidate & { id: string })[]);
+  const main = buildGroups(candidates, limit);
+  const pool = main.pool;
+  const groups = [...main.groups, ...specialistGroups(pool, main.groups, 24)];
   const rows = new Map(pool.map((c) => [c.id, c]));
-  const repeats = flagRepeats(grouped, rows, known);
-  return grouped
+  const repeats = flagRepeats(groups, rows, known);
+  return groups
     .map((ids, i) => {
       const proposal = toProposal(ids, rows);
       return proposal && repeats[i] ? { ...proposal, similarTo: repeats[i]! } : proposal;
@@ -233,7 +261,7 @@ async function enrichThinGroups(
         const have = new Set(ids.map((id) => rows.get(id)?.domain));
         const leadTokens = tokenize(lead.title);
         const found = (await fetchRelatedArticles(lead.title)).filter(
-          (a) => !have.has(a.domain) && jaccard(leadTokens, tokenize(a.title)) >= 0.1,
+          (a) => !have.has(a.domain) && jaccard(leadTokens, tokenize(a.title)) >= 0.2,
         );
         if (found.length === 0) return;
         const newRows = found.map((a) => ({
@@ -261,7 +289,7 @@ async function enrichThinGroups(
       }),
     );
   }
-  return groups.map((g, index) => [...g, ...(extraByGroup.get(index) ?? [])].slice(0, 8));
+  return groups.map((g, index) => [...g, ...(extraByGroup.get(index) ?? [])].slice(0, MAX_SOURCES_FOR_STORY));
 }
 
 // Submits the given groups of candidate articles for generation (one Anthropic
@@ -285,15 +313,23 @@ export async function submitGroups(candidateGroups: string[][], options: { enric
 
   if (options.enrich) groups = await enrichThinGroups(supabase, groups, rows);
 
+  const setup = draftSetup();
   const batchRequests = groups.map((candidateIds, i) => ({
     customId: `group-${i}`,
     articles: candidateIds
       .map((id) => rows.get(id))
       .filter((c): c is CandidateRow => !!c)
+      // The story lists every outlet; the model only needs the closest dozen.
+      .slice(0, 12)
       .map((c) => ({ title: c.title ?? '', domain: c.domain, sourceCountry: c.source_country, url: c.url, summary: c.summary ?? null })),
   }));
 
-  const anthropicBatchId = await submitBatchGeneration(batchRequests);
+  // Research mode: read the sources for free first, so the model needs few paid
+  // searches. The time limit keeps the whole run inside the 60-second function.
+  const research =
+    setup.maxSearches === null ? [] : await researchMany(batchRequests.map((r) => r.articles), await loadPastStories(supabase), 20_000);
+
+  const anthropicBatchId = await submitBatchGeneration(batchRequests.map((r, i) => ({ ...r, research: research[i] ?? null })));
 
   const { error: insertError } = await supabase.from('generation_batches').insert({
     anthropic_batch_id: anthropicBatchId,
@@ -343,10 +379,9 @@ export async function autoGenerateBatch(
   const { groups, pool } = buildGroups(candidates, limit * 2);
   if (groups.length === 0) throw new Error('No pending candidates above score threshold available.');
 
-  const grouped = attachRelated(groups, pool as unknown as (Candidate & { id: string })[]);
   const rows = new Map(pool.map((c) => [c.id, c]));
-  const repeats = flagRepeats(grouped, rows, known);
-  const fresh = grouped.filter((_, i) => !repeats[i]).slice(0, limit);
+  const repeats = flagRepeats(groups, rows, known);
+  const fresh = groups.filter((_, i) => !repeats[i]).slice(0, limit);
   if (fresh.length === 0) {
     throw new Error('Every proposed story repeats one we already have, so nothing was generated. They are still listed at /review/proposals.');
   }

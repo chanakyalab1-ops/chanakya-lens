@@ -16,6 +16,7 @@ export type BlindSpotStory = {
   headline: string;
   publishedAt: string;
   sources?: { sourceCountry: string | null }[];
+  offLensCountries?: Record<string, number>;
 };
 export type BlindSpot = { slug: string; headline: string; known: number };
 
@@ -40,7 +41,8 @@ export function blindSpots(
     if (new Date(s.publishedAt).getTime() < since) continue;
     const known = (s.sources ?? []).map((x) => (x.sourceCountry ?? "").trim()).filter((c) => !NOT_A_COUNTRY.has(c.toLowerCase()));
     if (known.length < minOutlets) continue;
-    if (known.some((c) => fromPick(pick, c))) continue;
+    // The wider search counts too: one outlet found there means it was covered.
+    if ([...known, ...Object.keys(s.offLensCountries ?? {})].some((c) => fromPick(pick, c))) continue;
     out.push({ slug: s.slug, headline: s.headline, known: known.length });
   }
   const order = new Map(stories.map((s, i) => [s.slug, i]));

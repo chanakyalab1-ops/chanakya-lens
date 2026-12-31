@@ -37,7 +37,7 @@ const FROM: Record<string, string> = { "Middle East": "the Middle East", America
 //   silent:   the story is about a country and none of the mapped sources are from it
 //   lopsided: 60% or more of the mapped sources are from one region
 // Counts only; it says where the reporting comes from, never whether it is right.
-export function coverageFinding(story: Pick<Story, "sources" | "subjectCountries">): CoverageFinding | null {
+export function coverageFinding(story: Pick<Story, "sources" | "subjectCountries" | "offLensCountries">): CoverageFinding | null {
   const sources = story.sources ?? [];
   const mapped = sources.filter((s) => !!s.sourceCountry);
   if (mapped.length < 5) return null;
@@ -47,6 +47,8 @@ export function coverageFinding(story: Pick<Story, "sources" | "subjectCountries
 
   for (const c of (story.subjectCountries ?? []).slice(0, 3)) {
     if (!regionOfCountry(c)) continue;
+    // The wider search found an outlet there, so the country is not silent.
+    if (Object.keys(story.offLensCountries ?? {}).some((x) => x.toLowerCase() === c.toLowerCase())) continue;
     if (!countries.has(c.toLowerCase())) return { kind: "silent", text: `None of the ${mapped.length} ${of} are from ${c}`, short: `${c} not in the sources` };
   }
 

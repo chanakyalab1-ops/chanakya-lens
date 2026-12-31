@@ -28,7 +28,7 @@ export async function generateMonthlyDraft(period: string): Promise<DraftResult>
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: "claude-haiku-4-5-20251001", max_tokens: 1800, system, messages: [{ role: "user", content: user }] }),
+    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 10000, output_config: { effort: "medium" }, system, messages: [{ role: "user", content: user }] }),
   });
   if (!res.ok) return { ok: false, error: `The AI service answered ${res.status}.` };
   const data = (await res.json()) as { content?: { type: string; text?: string }[] };

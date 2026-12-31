@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ClusterSuggestion } from '@/lib/clustering';
+import { FactFlags, isClean } from './FactFlags';
 import {
   createDraft,
   dismissCandidates,
@@ -45,6 +46,7 @@ type Draft = {
   workflow_status: string;
   quality_score: number | null;
   fact_check_status: string | null;
+  fact_check_flags: unknown;
   created_at: string;
   updated_at: string;
   articles: { candidate_id: string; role: ArticleRole }[];
@@ -287,8 +289,8 @@ export function ReviewBoard({
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [sortedDrafts]);
   const shownDrafts = draftFilter === 'All' ? sortedDrafts : sortedDrafts.filter((d) => (d.category ?? 'Uncategorised') === draftFilter);
-  // Safe to bulk publish: fact-check finished with a good score.
-  const goodDrafts = shownDrafts.filter((d) => d.fact_check_status === 'done' && (d.quality_score ?? 0) >= 70);
+  // Quickest to approve: a good score and nothing flagged.
+  const goodDrafts = shownDrafts.filter((d) => d.fact_check_status === 'done' && (d.quality_score ?? 0) >= 70 && isClean(d.fact_check_flags));
   const bestDraftSlug =
     sortedDrafts.length > 1 && sortedDrafts[0].quality_score !== null ? sortedDrafts[0].slug : null;
 
@@ -395,7 +397,7 @@ export function ReviewBoard({
             </div>
             <div className="flex flex-wrap items-center gap-2 mb-3 text-sm">
               <button onClick={() => setDraftSel(new Set(goodDrafts.map((d) => d.slug)))} disabled={goodDrafts.length === 0} className="px-3 py-1.5 rounded border border-white/15 hover:bg-white/5 disabled:opacity-40">
-                Select fact-checked 70+ ({goodDrafts.length})
+                Select 70+ with no warnings ({goodDrafts.length})
               </button>
               {draftSel.size > 0 && (
                 <>
@@ -419,7 +421,7 @@ export function ReviewBoard({
                     <div className="flex items-center gap-2">
                       {d.slug === bestDraftSlug && (
                         <span className="text-[0.65rem] font-mono uppercase tracking-wide px-1.5 py-0.5 rounded bg-[#6FA98A]/15 text-[#6FA98A]">
-                          ★ Best fact-checked
+                          ★ Best match to sources
                         </span>
                       )}
                       {d.fact_check_status === 'done' && d.quality_score !== null && (
@@ -430,8 +432,11 @@ export function ReviewBoard({
                             background: 'rgba(255,255,255,0.05)',
                           }}
                         >
-                          Fact-check: {d.quality_score}/100
+                          Matches sources: {d.quality_score}/100
                         </span>
+                      )}
+                      {d.fact_check_status === 'done' && d.quality_score === null && (
+                        <span className="text-[0.65rem] font-mono px-1.5 py-0.5 rounded text-[#8A93A6] bg-white/5">Not checked: no source text</span>
                       )}
                       {d.fact_check_status === 'failed' && (
                         <span className="text-[0.65rem] font-mono px-1.5 py-0.5 rounded text-red-300 bg-red-400/10">
@@ -447,6 +452,7 @@ export function ReviewBoard({
                       {d.articles.length} source{d.articles.length === 1 ? '' : 's'} ·
                       updated {formatDate(d.updated_at)}
                     </div>
+                    <FactFlags flags={d.fact_check_flags} />
                   </div>
                   <div className="flex gap-2">
                     <button

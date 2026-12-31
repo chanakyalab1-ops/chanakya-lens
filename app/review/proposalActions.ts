@@ -7,7 +7,7 @@ import type { ActionResult } from './actions';
 
 // A single approval can't spend more than this, whatever the page sends.
 const MAX_STORIES_PER_APPROVAL = 15;
-const MAX_ARTICLES_PER_STORY = 20;
+const MAX_ARTICLES_PER_STORY = 25;
 
 function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : 'Unknown error';
