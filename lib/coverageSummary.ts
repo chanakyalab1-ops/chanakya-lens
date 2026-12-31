@@ -5,7 +5,8 @@ import type { Found } from "./wideCoverage";
 export type CoverageItem = { title: string; url: string; domain: string; country: string | null; lang?: string };
 // `reports` counts different headlines: many outlets reprint one agency story,
 // so the outlet count alone would overstate how much separate reporting exists.
-export type StoryCoverage = { outlets: number; reports: number; countries: Record<string, number>; items: CoverageItem[]; at: string; verdicts?: Record<string, 0 | 1>; terms?: Terms; languages?: number };
+// `checked` holds the lib/localCheck answer per subject country: 0 means looked and found nothing.
+export type StoryCoverage = { outlets: number; reports: number; countries: Record<string, number>; items: CoverageItem[]; at: string; verdicts?: Record<string, 0 | 1>; terms?: Terms; languages?: number; checked?: Record<string, number> };
 
 const MAX_ITEMS = 60;
 // Places kept for outlets in other languages, listed after the English ones.

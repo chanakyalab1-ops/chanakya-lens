@@ -36,6 +36,7 @@ export type Story = {
   chanakyaAnalysis?: string;
   offLens?: string;
   offLensCountries?: Record<string, number>;
+  localCheck?: Record<string, number>; // per subject country: its outlets that ran something like this; 0 = none found
   coverage?: StoryCoverage; // story page only: too big for the list
   subjectCountries?: string[];
   imageUrl?: string;
@@ -59,6 +60,7 @@ type StoryRow = {
   off_lens: string | null;
   off_lens_countries: Record<string, number> | null;
   coverage?: StoryCoverage | null;
+  checked?: Record<string, number> | null; // coverage->checked, read alone for lists
   subject_countries: string[] | null;
   image_url: string | null;
   created_at: string;
@@ -82,6 +84,7 @@ function mapRow(row: StoryRow): Story {
     chanakyaAnalysis: row.chanakya_analysis ?? undefined,
     offLens: row.off_lens ?? undefined,
     offLensCountries: row.off_lens_countries ?? undefined,
+    ...(row.checked ?? row.coverage?.checked ? { localCheck: (row.checked ?? row.coverage?.checked)! } : {}),
     ...(row.coverage?.items?.length ? { coverage: row.coverage } : {}),
     subjectCountries: row.subject_countries && row.subject_countries.length > 0 ? row.subject_countries : undefined,
     imageUrl: row.image_url ?? undefined,
@@ -95,7 +98,7 @@ function mapRow(row: StoryRow): Story {
 // page reads it (via getStoryBySlug). Pulling it into every list render was a
 // major source of database egress.
 const LIST_COLUMNS =
-  "slug, category, status, headline, dek, read_time, has_video, impact_nodes, sources, chanakya_analysis, off_lens, off_lens_countries, subject_countries, image_url, created_at, quality_score";
+  "slug, category, status, headline, dek, read_time, has_video, impact_nodes, sources, chanakya_analysis, off_lens, off_lens_countries, checked:coverage->checked, subject_countries, image_url, created_at, quality_score";
 
 // List views only read each source's outlet and country (coverage counts, the
 // regions map), never its url or title, so keep just those. Smaller is not
@@ -142,10 +145,10 @@ export function fitToBytes(stories: Story[], max = LIST_CACHE_BUDGET): Story[] {
 async function fetchAllStories(): Promise<Story[]> {
   // Newest first. The fact-check score is for the reviewer, never for ranking:
   // one high score would otherwise sit above every newer story for good.
-  const { data, error } = await supabase
-    .from("stories")
-    .select(LIST_COLUMNS)
-    .order("created_at", { ascending: false });
+  const read = (columns: string) => supabase.from("stories").select(columns).order("created_at", { ascending: false });
+  let { data, error } = await read(LIST_COLUMNS);
+  // The coverage check is an extra: without it stories still show, just with no "none found" lines.
+  if (error) ({ data, error } = await read(LIST_COLUMNS.replace(" checked:coverage->checked,", "")));
   if (error) {
     // Throw, so a failed read is never stored in the cache as "no stories".
     throw new Error(`Failed to fetch stories: ${error.message}`);

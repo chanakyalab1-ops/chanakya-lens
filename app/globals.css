@@ -26,6 +26,13 @@
   --border: #323236;
   --radius: 2px;
   --accent-warm: #C97B4A;
+  /* Coverage bar, one colour per region. Never orange, gold or green: those mean Direct, Likely, Possible. */
+  --reg-americas: #17899B;
+  --reg-asia: #8FC1EA;
+  --reg-europe: #5B6BC9;
+  --reg-mideast: #C58AD0;
+  --reg-africa: #8C4A7E;
+  --reg-other: #B9C2D3;
   color-scheme: dark;
 }
 

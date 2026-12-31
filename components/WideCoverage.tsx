@@ -1,3 +1,4 @@
+import { storyReach } from "@/lib/coverageBar";
 import type { StoryCoverage } from "@/lib/coverageSummary";
 
 const FIRST = 8;
@@ -6,7 +7,9 @@ const FIRST = 8;
 // these were counted, not used to write the story.
 export function WideCoverage({ coverage }: { coverage: StoryCoverage }) {
   const { outlets, reports, items } = coverage;
-  const countries = Object.keys(coverage.countries).length;
+  // The same count as everywhere else on the site: outlets with a known country.
+  const reach = storyReach({ offLensCountries: coverage.countries });
+  const unplaced = reach ? outlets - reach.outlets : 0;
   const row = (i: StoryCoverage["items"][number]) => (
     <a key={i.url} href={i.url} target="_blank" rel="noreferrer nofollow" className="block py-2 border-b hover:opacity-80 md:flex md:items-baseline md:justify-between md:gap-3" style={{ borderColor: "var(--border)" }}>
       <span className="block text-[0.85rem] leading-snug md:truncate" style={{ color: "var(--text-body)" }} lang={i.lang} dir={i.lang ? "auto" : undefined}>{i.title}</span>
@@ -14,12 +17,13 @@ export function WideCoverage({ coverage }: { coverage: StoryCoverage }) {
     </a>
   );
   return (
-    <section id="coverage" className="mt-9 md:mt-2 md:max-w-[42rem] scroll-mt-24">
+    <section id="coverage" className="mt-9 md:mt-2 md:max-w-[42rem] scroll-mt-32">
       <h2 className="font-display font-bold uppercase tracking-wide text-lg mb-1" style={{ color: "var(--brand-soft)" }}>Also covered by</h2>
       <p className="text-[0.85rem] mb-3" style={{ color: "var(--text-body)" }}>
-        We found <strong style={{ color: "var(--text-on-ink)" }}>{outlets} outlets</strong>
-        {countries > 1 ? ` in ${countries} countries` : ""}{coverage.languages ? ` and ${coverage.languages} languages` : ""} running this story, with {reports} different {reports === 1 ? "headline" : "headlines"}.
+        We found <strong style={{ color: "var(--text-on-ink)" }}>{reach?.outlets ?? outlets} outlets</strong>
+        {reach ? ` in ${reach.countries} countries` : ""}{coverage.languages ? ` and ${coverage.languages} languages` : ""} running this story, and {reports} different {reports === 1 ? "headline" : "headlines"} in all.
         {reports < outlets && " The rest reprint the same reports."}
+        {unplaced > 0 && ` Another ${unplaced} ran it too, but we could not confirm their country, so they are left out of the count.`}
       </p>
       <div>{items.slice(0, FIRST).map(row)}</div>
       {items.length > FIRST && (
