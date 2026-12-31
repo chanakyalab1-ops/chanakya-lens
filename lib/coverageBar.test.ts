@@ -1,56 +1,69 @@
 import { describe, expect, it } from "vitest";
-import { storyCoverage, coverageLabel, coverageFinding } from "./coverageBar";
-
-const src = (...cs: (string | null)[]) => ({ sources: cs.map((sourceCountry) => ({ url: "", title: "", domain: "x", sourceCountry, role: "source" as const })) });
-
-describe("storyCoverage", () => {
-  it("returns shares by country, biggest first, with Others", () => {
-    const c = storyCoverage(src("India", "India", "US", "China", "UK", "France"))!;
-    expect(c.countries).toBe(5);
-    expect(c.sources).toBe(6);
-    expect(c.parts[0]).toEqual({ country: "India", pct: 33 });
-    expect(c.parts.at(-1)!.country).toBe("Others");
-    expect(c.parts.reduce((n, p) => n + p.pct, 0)).toBe(100);
-    expect(coverageLabel(c)).toContain("India 33%");
-  });
-  it("hides thin or one-country coverage", () => {
-    expect(storyCoverage(src("India", "India", "India"))).toBeNull();
-    expect(storyCoverage(src("India", "US"))).toBeNull();
-    expect(storyCoverage(src(null, null, null))).toBeNull();
-    expect(storyCoverage({})).toBeNull();
-  });
-});
+import { coverageFinding, storyReach } from "./coverageBar";
 
 const list = (...countries: (string | null)[]) => countries.map((c, i) => ({ url: `u${i}`, title: "t", domain: `d${i}.com`, sourceCountry: c, role: "source" as const }));
 
+describe("storyReach", () => {
+  it("counts the wider search when there is one, by region", () => {
+    const r = storyReach({ sources: list("India", "France"), offLensCountries: { "United States": 6, India: 3, Nepal: 1, Atlantis: 2 } })!;
+    expect(r).toMatchObject({ outlets: 12, countries: 4, wide: true });
+    expect(r.regions).toEqual([{ region: "Americas", n: 6 }, { region: "Asia", n: 4 }, { region: "Other", n: 2 }]);
+  });
+  it("falls back to the story's own sources when the wider count is smaller", () => {
+    expect(storyReach({ sources: list("India", "France", "Japan", "Brazil"), offLensCountries: { India: 1 } })).toMatchObject({ outlets: 4, wide: false });
+  });
+  it("joins two names for one country and drops things that are not countries", () => {
+    const r = storyReach({ offLensCountries: { UAE: 2, "United Arab Emirates": 1, India: 3, Africa: 4, Unknown: 9 } })!;
+    expect(r.outlets).toBe(6);
+    expect(r.byCountry).toEqual([["India", 3], ["United Arab Emirates", 3]]);
+  });
+  it("hides thin or one-country coverage", () => {
+    expect(storyReach({ sources: list("India", "India", "India") })).toBeNull();
+    expect(storyReach({ sources: list("India", "France") })).toBeNull();
+    expect(storyReach({ sources: list(null, null, null) })).toBeNull();
+    expect(storyReach({})).toBeNull();
+  });
+});
+
 describe("coverageFinding", () => {
-  it("says nothing with fewer than 5 mapped sources", () => {
-    expect(coverageFinding({ sources: list("India", "United Kingdom", "Germany", "France"), subjectCountries: ["Pakistan"] })).toBeNull();
+  const spread = { "United States": 40, India: 30, France: 30, Israel: 20 };
+  const none = (...c: string[]) => Object.fromEntries(c.map((x) => [x, 0]));
+  it("silent: careful words, and both names when two are missing", () => {
+    const f = coverageFinding({ subjectCountries: ["Cuba", "Pakistan"], offLensCountries: spread, localCheck: none("Cuba", "Pakistan") })!;
+    expect(f).toMatchObject({ kind: "silent", count: "120 outlets.", point: "None found from Cuba or Pakistan.", missing: ["Cuba", "Pakistan"] });
+    expect(f.text).toBe("120 outlets. None found from Cuba or Pakistan.");
   });
-  it("silent: the story is about a country none of the sources are from", () => {
-    const f = coverageFinding({ sources: list("India", "United Kingdom", "Germany", "France", "United States"), subjectCountries: ["Pakistan"] });
-    expect(f).toEqual({ kind: "silent", text: "None of the 5 sources are from Pakistan", short: "Pakistan not in the sources" });
+  it("a wide count never claims silence unless that country's press was checked and had nothing", () => {
+    const base = { subjectCountries: ["Cuba"], offLensCountries: spread };
+    expect(coverageFinding(base)).toBeNull();
+    expect(coverageFinding({ ...base, localCheck: { Cuba: 4 } })).toBeNull();
+    expect(coverageFinding({ ...base, localCheck: none("Pakistan") })).toBeNull();
+    expect(coverageFinding({ ...base, localCheck: none("Cuba"), sources: list("Cuba") })).toBeNull();
   });
-  it("says 'mapped sources' when some have no country", () => {
-    const f = coverageFinding({ sources: [...list("India", "United Kingdom", "Germany", "France", "United States"), ...list(null, null)], subjectCountries: ["Pakistan"] });
-    expect(f?.text).toBe("None of the 5 mapped sources are from Pakistan");
+  it("own sources: says nothing if one of them has no known country", () => {
+    const five = list("India", "United Kingdom", "Germany", "Brazil", "Japan");
+    expect(coverageFinding({ sources: five, subjectCountries: ["Pakistan"] })?.text).toBe("5 sources. None from Pakistan.");
+    expect(coverageFinding({ sources: [...five, ...list(null)], subjectCountries: ["Pakistan"] })).toBeNull();
+    expect(coverageFinding({ sources: five, subjectCountries: ["Atlantis"] })).toBeNull();
   });
-  it("silent does not fire when a source is from the country", () => {
-    expect(coverageFinding({ sources: list("India", "Pakistan", "Germany", "France", "United States"), subjectCountries: ["Pakistan"] })?.kind).not.toBe("silent");
-  });
-  it("ignores subject names it cannot place on the map", () => {
-    expect(coverageFinding({ sources: list("India", "United Kingdom", "United States", "Israel", "Japan"), subjectCountries: ["Atlantis"] })).toBeNull();
+  it("outside: mostly told by a country the story is not about", () => {
+    const counts = { "United States": 60, India: 20, Japan: 20 };
+    expect(coverageFinding({ subjectCountries: ["Mongolia"], offLensCountries: counts })).toMatchObject({ kind: "outside", text: "100 outlets. 60% are from the United States." });
+    expect(coverageFinding({ subjectCountries: ["United States"], offLensCountries: { ...counts, France: 20 } })).toBeNull();
   });
   it("lopsided: 60% or more from one region", () => {
-    const f = coverageFinding({ sources: list("United Kingdom", "Germany", "France", "Italy", "Spain", "India", "United States"), subjectCountries: [] });
-    expect(f).toEqual({ kind: "lopsided", text: "5 of 7 sources are from Europe", short: "5 of 7 sources from Europe" });
+    expect(coverageFinding({ sources: list("United Kingdom", "Germany", "France", "Italy", "Spain", "India", "United States") })?.text).toBe("5 of 7 sources are from Europe.");
+    expect(coverageFinding({ sources: list("Israel", "Iran", "Saudi Arabia", "Iraq", "Turkey", "India") })?.text).toBe("5 of 6 sources are from the Middle East.");
   });
-  it("uses 'the Middle East' in the sentence", () => {
-    const f = coverageFinding({ sources: list("Israel", "Iran", "Saudi Arabia", "Iraq", "Turkey", "India"), subjectCountries: [] });
-    expect(f?.text).toBe("5 of 6 sources are from the Middle East");
-    expect(f?.short).toBe("5 of 6 sources from the Middle East");
+  it("a region covering its own news is not a finding", () => {
+    expect(coverageFinding({ sources: list("United Kingdom", "Germany", "France", "Italy", "Spain", "India", "United States"), subjectCountries: ["Germany"] })).toBeNull();
+  });
+  it("needs 5 sources, or 10 outlets from the wider search", () => {
+    expect(coverageFinding({ sources: list("India", "United Kingdom", "Germany", "France"), subjectCountries: ["Pakistan"] })).toBeNull();
+    expect(coverageFinding({ sources: list("India", "United Kingdom", "Germany", "France", "Japan"), subjectCountries: ["Pakistan"] })?.kind).toBe("silent");
+    expect(coverageFinding({ subjectCountries: ["Pakistan"], offLensCountries: { India: 4, France: 3, Japan: 2 } })).toBeNull();
   });
   it("a balanced spread says nothing", () => {
-    expect(coverageFinding({ sources: list("India", "United Kingdom", "United States", "Israel", "Japan", "Brazil"), subjectCountries: [] })).toBeNull();
+    expect(coverageFinding({ subjectCountries: [], offLensCountries: spread })).toBeNull();
   });
 });

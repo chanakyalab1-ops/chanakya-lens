@@ -52,7 +52,7 @@ export function parseArticleList(gz: Uint8Array, foreign = false): WideArticle[]
   return out;
 }
 
-function vector(title: string, summary: string | null | undefined, idf: (w: string) => number): Vec {
+export function vector(title: string, summary: string | null | undefined, idf: (w: string) => number): Vec {
   const v: Vec = new Map();
   for (const w of stripTokens((summary ?? "").slice(0, 300))) v.set(w, 1);
   for (const w of stripTokens(title)) v.set(w, 2);
@@ -143,7 +143,7 @@ export async function loadArticles(hours: number, signal: AbortSignal): Promise<
   return out;
 }
 
-export async function findCoverage(targets: Target[], hours: number, signal: AbortSignal): Promise<{ found: Map<string, Found[]>; files: number; articles: number }> {
+export async function findCoverage(targets: Target[], hours: number, signal: AbortSignal, also?: (articles: WideArticle[]) => void): Promise<{ found: Map<string, Found[]>; files: number; articles: number }> {
   const urls = fileUrls(hours);
   let matcher: CoverageMatcher | null = null;
   const foreign = new ForeignMatcher(targets);
@@ -159,6 +159,7 @@ export async function findCoverage(targets: Target[], hours: number, signal: Abo
       }
     });
     matcher ??= lists.some((l) => l.length) ? new CoverageMatcher(targets, lists.flat().filter((a) => !a.lang)) : null;
+    also?.(lists.flat());
     for (const l of lists) {
       files++;
       articles += l.length;

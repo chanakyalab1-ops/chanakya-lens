@@ -2,7 +2,10 @@
 import AskBox from "@/components/AskBox";
 import FollowingRow from "@/components/FollowingRow";
 import { questionFor } from "@/lib/homeQuestions";
-import { storyCoverage, coverageLabel, coverageFinding } from "@/lib/coverageBar";
+import { CoverageLines } from "@/components/CoverageBits";
+import FrontPage from "@/components/FrontPage";
+import SafeImage from "@/components/SafeImage";
+import type { FrontPage as Front } from "@/lib/frontPage";
 import { useState, useMemo, useEffect } from "react";
 import FirstVisitIntro from "./FirstVisitIntro";
 import Link from "next/link";
@@ -19,14 +22,6 @@ import type { TrendingTopic } from "@/lib/trending";
 import BlindSpots from "@/components/BlindSpots";
 import type { BlindSpot } from "@/lib/blindSpots";
 import { whyItMatters } from "@/lib/whyItMatters";
-// Publisher photos are hot-linked, and some sites refuse that. A photo that fails
-// to load is dropped instead of leaving a broken-image icon.
-function SafeImage(props: React.ComponentProps<typeof Image>) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
-  // eslint-disable-next-line jsx-a11y/alt-text
-  return <Image {...props} onError={() => setFailed(true)} />;
-}
 const dotColor: Record<string, string> = {
   direct: "var(--direct)",
   likely: "var(--likely)",
@@ -195,36 +190,6 @@ function ImpactDots({ story }: { story: Story }) {
   );
 }
 
-const barShade = ["var(--brand-soft)", "var(--text-on-ink-dim)", "var(--developing)", "var(--border)"];
-
-// A thin bar of which countries the reporting comes from. Hover for the split.
-function CoverageBar({ story }: { story: Story }) {
-  const c = storyCoverage(story);
-  if (!c) return null;
-  const finding = coverageFinding(story);
-  return (
-    <span className="flex items-center gap-1.5 min-w-0" title={`${finding ? `${finding.text}. ` : ""}${coverageLabel(c)}`}>
-      <span className="flex h-1.5 w-12 overflow-hidden rounded-full gap-px shrink-0" aria-hidden>
-        {c.parts.map((p, i) => <span key={p.country} style={{ width: `${p.pct}%`, background: barShade[i] ?? barShade[3] }} />)}
-      </span>
-      {/* With a finding, the words go on their own line below (CoverageFinding) so they are never cut off. */}
-      {!finding && <span className="font-mono text-[0.6875rem] truncate" style={{ color: "var(--text-on-ink-dim)" }}>{c.countries} countries</span>}
-    </span>
-  );
-}
-
-// The plain-words finding, on its own line so the country name is always readable.
-function CoverageFinding({ story }: { story: Story }) {
-  if (!storyCoverage(story)) return null;
-  const finding = coverageFinding(story);
-  if (!finding) return null;
-  return (
-    <p className="mt-1.5 font-mono text-[0.6875rem] leading-snug" style={{ color: "var(--accent-warm)" }} title={finding.text}>
-      {finding.short}
-    </p>
-  );
-}
-
 function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
   return text.slice(0, max - 1).trimEnd() + "…";
@@ -336,7 +301,7 @@ function HeroCard({ story }: { story: Story }) {
   );
 }
 
-export function CompactCard({ story }: { story: Story }) {
+export function CompactCard({ story, hideCategory }: { story: Story; hideCategory?: boolean }) {
   return (
     <Link
       prefetch={false}
@@ -349,23 +314,22 @@ export function CompactCard({ story }: { story: Story }) {
           <SafeImage src={story.imageUrl} alt={story.headline} fill sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 320px" className="object-cover" unoptimized={!isOptimizableImageUrl(story.imageUrl)} />
         </div>
       )}
-      <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-        <CategoryBadge category={story.category} />
+      <div className="flex items-center gap-2 mb-1.5 flex-wrap empty:hidden">
+        {!hideCategory && <CategoryBadge category={story.category} />}
         {story.status === "developing" && <DevelopingBadge />}
         {story.offLens && <OffLensBadge />}
       </div>
-      <h3 className="font-display font-bold text-[0.98rem] leading-tight mb-2">{story.headline}</h3>
+      <h3 className="font-display font-bold text-[0.98rem] leading-tight">{story.headline}</h3>
+      <div className="mb-2.5"><CoverageLines story={story} /></div>
       {story.chanakyaAnalysis && <MoveLine analysis={story.chanakyaAnalysis} />}
       {story.impactNodes && story.impactNodes.length > 0 && <ImpactChips nodes={story.impactNodes} />}
       <div className="pt-2 border-t" style={{ borderColor: "var(--border)" }}>
         <div className="flex items-center gap-2">
           <ImpactDots story={story} />
-          <CoverageBar story={story} />
           <span className="ml-auto font-mono text-[0.6875rem] whitespace-nowrap" style={{ color: "var(--text-on-ink-dim)" }}>
             {formatStoryDate(story.publishedAt)}
           </span>
         </div>
-        <CoverageFinding story={story} />
       </div>
     </Link>
   );
@@ -373,7 +337,7 @@ export function CompactCard({ story }: { story: Story }) {
 
 // Ground News-style list row for phones: headline + meta on the left,
 // square thumbnail on the right. Desktop keeps CompactCard.
-export function MobileRow({ story }: { story: Story }) {
+export function MobileRow({ story, hideCategory }: { story: Story; hideCategory?: boolean }) {
   return (
     <Link
       prefetch={false}
@@ -382,8 +346,8 @@ export function MobileRow({ story }: { story: Story }) {
       style={{ borderColor: "var(--border)" }}
     >
       <div className="flex-1 min-w-0 flex flex-col">
-        <div className="flex items-center gap-2 mb-1.5 font-mono text-[0.6875rem] uppercase tracking-wide">
-          <span style={{ color: "var(--brand-soft)" }}>{story.category}</span>
+        <div className="flex items-center gap-2 mb-1.5 empty:hidden font-mono text-[0.6875rem] uppercase tracking-wide">
+          {!hideCategory && <span style={{ color: "var(--text-on-ink-dim)" }}>{story.category}</span>}
           {story.status === "developing" && (
             <span className="flex items-center gap-1" style={{ color: "var(--developing)" }}>
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: "currentColor" }} />
@@ -398,15 +362,14 @@ export function MobileRow({ story }: { story: Story }) {
           )}
         </div>
         <h3 className="font-display font-bold text-[1.08rem] leading-[1.2] line-clamp-4">{story.headline}</h3>
+        <CoverageLines story={story} />
         <div className="mt-auto pt-2">
           <div className="flex items-center gap-2">
             {story.impactNodes && story.impactNodes.length > 0 && <ImpactDots story={story} />}
-            <CoverageBar story={story} />
             <span className="font-mono text-[0.6875rem] whitespace-nowrap" style={{ color: "var(--text-on-ink-dim)" }}>
               {formatStoryDate(story.publishedAt)}
             </span>
           </div>
-          <CoverageFinding story={story} />
         </div>
       </div>
       {story.imageUrl && (
@@ -463,8 +426,9 @@ export function SignalPanel({ stories, moreCount, moreLabel = "More from today",
                   )}
                 </span>
                 <span className="block font-display font-bold text-[1rem] leading-tight line-clamp-2 lg:line-clamp-3">{story.headline}</span>
+                <CoverageLines story={story} bar={false} />
                 {whyItMatters(story, 90) && (
-                  <span className="text-[0.78rem] leading-snug mt-1 line-clamp-2" style={{ color: "var(--brand-soft)" }}>Why it matters: {whyItMatters(story, 90)}</span>
+                  <span className="text-[0.78rem] leading-snug mt-1 line-clamp-2" style={{ color: "var(--text-body)" }}>Why it matters: {whyItMatters(story, 90)}</span>
                 )}
                 <span className="hidden lg:block font-mono text-[0.6875rem] mt-1.5" style={{ color: "var(--text-on-ink-dim)" }}>
                   {formatStoryDate(story.publishedAt)}
@@ -522,12 +486,12 @@ function CategoryRail({
       </div>
       <div className="md:hidden">
         {shown.map((story) => (
-          <MobileRow key={story.slug} story={story} />
+          <MobileRow key={story.slug} story={story} hideCategory />
         ))}
       </div>
       <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-2.5">
         {shown.map((story) => (
-          <CompactCard key={story.slug} story={story} />
+          <CompactCard key={story.slug} story={story} hideCategory />
         ))}
       </div>
     </section>
@@ -666,7 +630,7 @@ function useUrlQuery(): string {
   return query;
 }
 
-export default function Feed({ stories, signalSlugs, todayCount, windowLabel, trending, lensWeek, toolsOpen, analysis, blindSpots }: { blindSpots?: Record<string, BlindSpot[]>; analysis?: AnalysisItem[]; toolsOpen?: boolean; stories: Story[]; signalSlugs?: string[]; todayCount?: number; windowLabel?: string; trending?: TrendingTopic[]; lensWeek?: Record<string, number> }) {
+export default function Feed({ stories, front, below, todayCount, windowLabel, trending, lensWeek, toolsOpen, analysis, blindSpots }: { front: Front; below?: React.ReactNode; blindSpots?: Record<string, BlindSpot[]>; analysis?: AnalysisItem[]; toolsOpen?: boolean; stories: Story[]; todayCount?: number; windowLabel?: string; trending?: TrendingTopic[]; lensWeek?: Record<string, number> }) {
   const categories = useMemo(
     () => ["All", ...Array.from(new Set(stories.map((s) => s.category)))],
     [stories]
@@ -705,19 +669,11 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
   const focusOn = me.status === "ready" && isFocused(focus);
   const showRails = active === "All" && !query.trim() && !focusOn;
 
-  // On that same default landing view, the Today's Signal panel above the
-  // feed already shows the top story -- skip it as the hero pick too so
-  // the same headline doesn't appear twice in a row. Everything else
-  // (including the other signal stories) still flows into the rails below
-  // as normal -- this only changes which single story becomes the hero.
-  const nonSignal = showRails && signalSlugs?.length ? treated.filter((s) => !signalSlugs.includes(s.slug)) : treated;
-  const hero = nonSignal[0] ?? treated[0];
-  // Same condition as above: the panel only shows on the plain landing view.
-  const signalStories =
-    showRails && signalSlugs?.length
-      ? signalSlugs.map((slug) => stories.find((s) => s.slug === slug)).filter((s): s is Story => !!s)
-      : [];
-  const rest = treated.filter((s) => s.slug !== hero?.slug);
+  // The plain landing view opens with the front page (lead, Today's Signal,
+  // Off-Lens), so those stories are left out of the sections below it.
+  const onFront = useMemo(() => new Set([front.lead, ...front.signal, ...front.gaps, ...front.more]), [front]);
+  const hero = showRails ? undefined : treated[0];
+  const rest = treated.filter((s) => (showRails ? !onFront.has(s.slug) : s.slug !== hero?.slug));
   const restByCategory = useMemo(() => {
     if (!showRails) return null;
     const map = new Map<string, Story[]>();
@@ -730,6 +686,12 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
 
   return (
     <>
+      {showRails && (
+        <div className="max-w-7xl mx-auto px-4">
+          <FrontPage front={front} stories={stories} moreCount={todayCount} moreLabel={windowLabel ? `More from the ${windowLabel}` : "More"} />
+        </div>
+      )}
+      {showRails && below && <div className="mt-6">{below}</div>}
       <div
         className="flex gap-2 py-2.5 md:py-3 px-[max(1rem,calc((100%-80rem)/2+1rem))] overflow-x-auto border-b backdrop-blur no-scrollbar sticky top-0 md:static z-10"
         style={{
@@ -841,16 +803,7 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
       <main className="max-w-7xl mx-auto px-4 pb-16 lg:grid lg:grid-cols-[1fr_280px] lg:gap-6 lg:items-start">
         <div>
           {showRails && <FirstVisitIntro />}
-          {(hero || signalStories.length > 0) && (
-            <div className={signalStories.length > 0 ? "mt-3 lg:grid lg:grid-cols-[280px_1fr] lg:gap-4 lg:items-start" : "mt-3"}>
-              {signalStories.length > 0 && <SignalPanel stories={signalStories} moreCount={todayCount} moreLabel={windowLabel ? `More from the ${windowLabel}` : undefined} />}
-              {hero && (
-                <div className={signalStories.length > 0 ? "mt-3 lg:mt-0" : undefined}>
-                  <HeroCard story={hero} />
-                </div>
-              )}
-            </div>
-          )}
+          {hero && <div className="mt-3"><HeroCard story={hero} /></div>}
 
           {treated.length > 0 && (
             <div className="hidden md:block pt-3">
@@ -952,7 +905,7 @@ export default function Feed({ stories, signalSlugs, todayCount, windowLabel, tr
 
         </div>
         <aside className="hidden lg:block mt-3">
-          <OffLensTeaser stories={stories} />
+          {(!showRails || front.gaps.length === 0) && <OffLensTeaser stories={stories} />}
           <AnalystTeaser items={analysis} />
         </aside>
       </main>

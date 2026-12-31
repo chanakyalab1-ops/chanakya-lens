@@ -1,63 +1,106 @@
 import type { Story } from "./stories";
 import { regionOfCountry } from "./regions";
 
-export type CoverageShare = { country: string; pct: number };
-export type Coverage = { sources: number; countries: number; parts: CoverageShare[] };
+type Counted = Pick<Story, "sources" | "subjectCountries" | "offLensCountries" | "localCheck">;
+export type RegionName = "Americas" | "Asia" | "Europe" | "Middle East" | "Africa" | "Other";
+export type Reach = {
+  outlets: number; // outlets with a known country
+  countries: number;
+  byCountry: [string, number][]; // most first
+  regions: { region: RegionName; n: number }[]; // most first, Other last
+  wide: boolean; // from the wider search, not only the story's own sources
+};
 
-// Where a story's reporting comes from, by country. Needs 3+ sources from
-// 2+ countries to be worth showing; fewer is not a comparison.
-export function storyCoverage(story: Pick<Story, "sources">, maxParts = 3): Coverage | null {
-  const counts = new Map<string, number>();
-  let total = 0;
-  for (const s of story.sources ?? []) {
-    if (!s.sourceCountry) continue;
-    counts.set(s.sourceCountry, (counts.get(s.sourceCountry) ?? 0) + 1);
-    total += 1;
-  }
-  if (total < 3 || counts.size < 2) return null;
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const top = sorted.slice(0, maxParts);
-  const parts: CoverageShare[] = top.map(([country, n]) => ({ country, pct: Math.round((n / total) * 100) }));
-  const rest = sorted.slice(maxParts).reduce((n, [, c]) => n + c, 0);
-  if (rest > 0) parts.push({ country: "Others", pct: Math.max(1, 100 - parts.reduce((n, p) => n + p.pct, 0)) });
-  return { sources: total, countries: counts.size, parts };
+// One colour per region, kept away from the orange, gold and green that mean
+// Direct, Likely and Possible. Defined in globals.css.
+export const REGION_COLOR: Record<RegionName, string> = {
+  Americas: "var(--reg-americas)",
+  Asia: "var(--reg-asia)",
+  Europe: "var(--reg-europe)",
+  "Middle East": "var(--reg-mideast)",
+  Africa: "var(--reg-africa)",
+  Other: "var(--reg-other)",
+};
+
+// Places lib/regions does not list. Kept here because that list also picks search terms.
+const MORE_REGIONS: Record<Exclude<RegionName, "Other" | "Middle East">, string[]> = {
+  Asia: ["Nepal", "Sri Lanka", "Hong Kong", "Macau", "Mongolia", "Cambodia", "Laos", "Bhutan", "Maldives", "Brunei", "Kyrgyzstan", "Tajikistan", "Turkmenistan", "Azerbaijan", "Armenia", "Georgia"],
+  Americas: ["Uruguay", "Paraguay", "Ecuador", "Bolivia", "Panama", "Guatemala", "Costa Rica", "Honduras", "El Salvador", "Nicaragua", "Belize", "Jamaica", "Haiti", "Dominican Republic", "Trinidad and Tobago", "Bahamas", "Guyana", "Suriname", "Barbados", "Puerto Rico"],
+  Europe: ["Romania", "Bulgaria", "Hungary", "Czech Republic", "Slovakia", "Slovenia", "Serbia", "Bosnia-Herzegovina", "Albania", "Kosovo", "Moldova", "Latvia", "Lithuania", "Luxembourg", "Malta", "Iceland", "Cyprus", "San Marino", "Monaco"],
+  Africa: ["Madagascar", "Mauritius", "Mauritania", "Benin", "Togo", "Gabon", "Malawi", "Namibia", "Botswana", "Lesotho", "Liberia", "Sierra Leone", "Gambia", "Guinea", "Burkina Faso", "Burundi", "Eritrea", "South Sudan", "Seychelles", "Democratic Republic of the Congo"],
+};
+const EXTRA = new Map(Object.entries(MORE_REGIONS).flatMap(([region, list]) => list.map((c) => [c, region as RegionName] as const)));
+// A country we can place on the map ("Atlantis" and "NATO" are not).
+const isPlace = (c: string) => regionFor(c) !== "Other" || c === "Australia" || c === "New Zealand";
+export const regionFor = (country: string): RegionName => (regionOfCountry(country) as RegionName | null) ?? EXTRA.get(country) ?? "Other";
+
+const NOT_A_COUNTRY = new Set(["", "unknown", "global", "international", "africa", "asia", "europe", "middle east", "southeast asia", "east asia", "central asia", "latin america", "sub-saharan africa", "north africa", "eastern europe", "western europe", "gulf states", "balkans", "tehran"]);
+const ALIAS: Record<string, string> = { UAE: "United Arab Emirates", USA: "United States", US: "United States", UK: "United Kingdom" };
+const clean = (c: string | null | undefined) => {
+  const name = (c ?? "").trim();
+  return NOT_A_COUNTRY.has(name.toLowerCase()) ? null : ALIAS[name] ?? name;
+};
+
+// Who ran the story, by country. Every count of outlets on the site comes from
+// here, so the same story never shows two different numbers.
+export function storyReach(story: Counted): Reach | null {
+  const tally = (pairs: [string | null, number][]) => {
+    const m = new Map<string, number>();
+    for (const [raw, n] of pairs) {
+      const c = clean(raw);
+      if (c && n > 0) m.set(c, (m.get(c) ?? 0) + n);
+    }
+    return m;
+  };
+  const total = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+  const own = tally((story.sources ?? []).map((s) => [s.sourceCountry, 1]));
+  const found = tally(Object.entries(story.offLensCountries ?? {}));
+  const wide = total(found) > 0 && total(found) >= total(own);
+  const counts = wide ? found : own;
+  const outlets = total(counts);
+  if (outlets < 3 || counts.size < 2) return null; // too thin to compare
+  const regions = new Map<RegionName, number>();
+  for (const [c, n] of counts) regions.set(regionFor(c), (regions.get(regionFor(c)) ?? 0) + n);
+  return {
+    outlets,
+    countries: counts.size,
+    byCountry: [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+    regions: [...regions].map(([region, n]) => ({ region, n })).sort((a, b) => Number(a.region === "Other") - Number(b.region === "Other") || b.n - a.n),
+    wide,
+  };
 }
 
-export function coverageLabel(c: Coverage): string {
-  return c.parts.map((p) => `${p.country} ${p.pct}%`).join(", ");
-}
+// count: "376 outlets." point: "None found from Cuba." text: both together.
+export type CoverageFinding = { kind: "silent" | "outside" | "lopsided"; count: string; point: string; text: string; missing: string[] };
 
-// text: the full sentence (story page). short: the same finding in few words (cards).
-export type CoverageFinding = { kind: "silent" | "lopsided"; text: string; short: string };
+const THE = new Set(["Middle East", "Americas", "United States", "United Kingdom", "United Arab Emirates", "Philippines", "Netherlands", "Dominican Republic", "Democratic Republic of the Congo"]);
+const name = (place: string) => (THE.has(place) ? `the ${place}` : place);
+const finding = (kind: CoverageFinding["kind"], count: string, point: string, missing: string[] = []): CoverageFinding => ({ kind, count, point, text: `${count} ${point}`, missing });
 
-const FROM: Record<string, string> = { "Middle East": "the Middle East", Americas: "the Americas" };
-
-// One plain sentence when the sourcing says something worth knowing, otherwise nothing.
-// Rules, first match wins, all counted on sources with a known country (5 or more of them):
-//   silent:   the story is about a country and none of the mapped sources are from it
-//   lopsided: 60% or more of the mapped sources are from one region
+// One plain sentence when the coverage says something worth knowing, otherwise nothing.
+//   silent:   the story is about a country and none of its outlets have it. For a wide
+//             count this needs lib/localCheck to have looked there and found nothing;
+//             for a story's own sources it is a plain fact about those sources
+//   outside:  45% or more of the outlets are from one country the story is not about
+//   lopsided: 60% or more are from one region, and the story is about somewhere else
 // Counts only; it says where the reporting comes from, never whether it is right.
-export function coverageFinding(story: Pick<Story, "sources" | "subjectCountries" | "offLensCountries">): CoverageFinding | null {
+export function coverageFinding(story: Counted): CoverageFinding | null {
+  const reach = storyReach(story);
+  if (!reach || reach.outlets < (reach.wide ? 10 : 5)) return null;
+  const noun = reach.wide ? "outlets" : "sources";
   const sources = story.sources ?? [];
-  const mapped = sources.filter((s) => !!s.sourceCountry);
-  if (mapped.length < 5) return null;
-  const countries = new Set(mapped.map((s) => s.sourceCountry!.toLowerCase()));
-  if (countries.size < 2) return null;
-  const of = sources.length > mapped.length ? "mapped sources" : "sources";
+  // Either count is enough to show a country is not missing.
+  const have = new Set([...sources.map((s) => s.sourceCountry), ...Object.keys(story.offLensCountries ?? {})].map(clean));
+  const looked = new Map(Object.entries(story.localCheck ?? {}).map(([c, n]) => [clean(c), n]));
+  const everySourcePlaced = sources.every((s) => clean(s.sourceCountry));
+  const none = (c: string) => !have.has(c) && (reach.wide ? looked.get(c) === 0 : everySourcePlaced && !looked.get(c));
+  const missing = [...new Set((story.subjectCountries ?? []).slice(0, 3).map(clean))].filter((c): c is string => !!c && isPlace(c) && none(c));
+  if (missing.length) return finding("silent", `${reach.outlets} ${noun}.`, `${reach.wide ? "None found" : "None"} from ${missing.slice(0, 2).map(name).join(" or ")}.`, missing);
 
-  for (const c of (story.subjectCountries ?? []).slice(0, 3)) {
-    if (!regionOfCountry(c)) continue;
-    // The wider search found an outlet there, so the country is not silent.
-    if (Object.keys(story.offLensCountries ?? {}).some((x) => x.toLowerCase() === c.toLowerCase())) continue;
-    if (!countries.has(c.toLowerCase())) return { kind: "silent", text: `None of the ${mapped.length} ${of} are from ${c}`, short: `${c} not in the sources` };
-  }
-
-  const byRegion = new Map<string, number>();
-  for (const s of mapped) {
-    const r = regionOfCountry(s.sourceCountry!);
-    if (r) byRegion.set(r, (byRegion.get(r) ?? 0) + 1);
-  }
-  const [region, n] = [...byRegion.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
-  if (region && n / mapped.length >= 0.6) return { kind: "lopsided", text: `${n} of ${mapped.length} ${of} are from ${FROM[region] ?? region}`, short: `${n} of ${mapped.length} sources from ${FROM[region] ?? region}` };
+  const [most, n] = reach.byCountry[0];
+  const about = (story.subjectCountries ?? []).map(clean);
+  if (reach.wide && about.length && !about.includes(most) && n / reach.outlets >= 0.45) return finding("outside", `${reach.outlets} outlets.`, `${Math.round((n / reach.outlets) * 100)}% are from ${name(most)}.`);
+  const top = reach.regions.find((r) => r.region !== "Other");
+  if (top && !about.some((c) => c && regionFor(c) === top.region) && top.n / reach.outlets >= 0.6) return finding("lopsided", `${top.n} of ${reach.outlets} ${noun}`, `are from ${name(top.region)}.`);
   return null;
 }

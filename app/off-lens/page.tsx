@@ -4,6 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import NavDrawer from "@/components/NavDrawer";
 import { getAllStories } from "@/lib/stories";
+import { coverageFinding, storyReach } from "@/lib/coverageBar";
+import { CoverageLines } from "@/components/CoverageBits";
 // 12 hours. Publishing, editing and unpublishing refresh the affected pages
 // straight away (lib/siteRefresh.ts), so this is only a safety net.
 export const revalidate = 43200;
@@ -11,7 +13,8 @@ export const metadata: Metadata = pageMeta("/off-lens", "Off-Lens: How Different
 
 export default async function OffLensPage() {
   const allStories = await getAllStories();
-  const offLensStories = allStories.filter((s) => s.offLens);
+  // Stories with a written Off-Lens note, and those whose wide count shows a gap.
+  const offLensStories = allStories.filter((s) => s.offLens || (storyReach(s)?.wide && coverageFinding(s)));
   return (
     <>
       <NavDrawer />
@@ -69,8 +72,9 @@ export default async function OffLensPage() {
                 <div className="font-mono text-[0.6875rem] uppercase tracking-wide mb-2" style={{ color: "var(--brand-soft)" }}>
                   {story.category}
                 </div>
-                <h3 className="font-display font-bold text-base leading-tight mb-2">{story.headline}</h3>
-                <p
+                <h3 className="font-display font-bold text-base leading-tight">{story.headline}</h3>
+                <div className="mb-3"><CoverageLines story={story} /></div>
+                {story.offLens && <p
                   className="text-[0.8rem] leading-relaxed mb-3"
                   style={{
                     color: "var(--text-body)",
@@ -81,7 +85,7 @@ export default async function OffLensPage() {
                   }}
                 >
                   {story.offLens}
-                </p>
+                </p>}
                 <div className="font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--brand-soft)" }}>
                   Read full analysis →
                 </div>

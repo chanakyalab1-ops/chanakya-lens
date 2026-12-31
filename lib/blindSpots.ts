@@ -1,3 +1,4 @@
+import { storyReach } from "./coverageBar";
 import { regionFromCountryNames } from "./regions";
 
 export type BlindSpotPick = { id: string; label: string; countries?: string[]; region?: string };
@@ -43,7 +44,8 @@ export function blindSpots(
     if (known.length < minOutlets) continue;
     // The wider search counts too: one outlet found there means it was covered.
     if ([...known, ...Object.keys(s.offLensCountries ?? {})].some((c) => fromPick(pick, c))) continue;
-    out.push({ slug: s.slug, headline: s.headline, known: known.length });
+    // Show the wider count when there is one, the same number the story page shows.
+    out.push({ slug: s.slug, headline: s.headline, known: storyReach({ offLensCountries: s.offLensCountries })?.outlets ?? known.length });
   }
   const order = new Map(stories.map((s, i) => [s.slug, i]));
   return out.sort((a, b) => b.known - a.known || order.get(a.slug)! - order.get(b.slug)!).slice(0, limit);

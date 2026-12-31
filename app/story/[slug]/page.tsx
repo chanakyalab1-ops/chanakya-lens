@@ -1,4 +1,4 @@
-import { storyCoverage, coverageLabel, coverageFinding } from "@/lib/coverageBar";
+import { coverageFinding, storyReach } from "@/lib/coverageBar";
 import { notFound } from "next/navigation";
 import { relatedStories } from "@/lib/relatedStories";
 import Link from "next/link";
@@ -21,16 +21,18 @@ import { ListenButton } from "@/components/ListenButton";
 import { readMinutes } from "@/lib/readTime";
 import { ConnectionsSection } from "@/components/ConnectionsSection";
 import { connectionsFor } from "@/lib/connections";
-import { OffLensSection } from "@/components/OffLensSection";
+import { CoveragePanel } from "@/components/CoveragePanel";
+import { CoverageSheet } from "@/components/CoverageSheet";
+import { SourceList } from "@/components/SourceList";
 import { paragraphs } from "@/lib/paragraphs";
-import { groupSources } from "@/lib/groupSources";
+import { moveParts } from "@/lib/moveParts";
 import { hubsForStory } from "@/lib/lens";
 import { seoTitle } from "@/lib/seo";
 import { getThread } from "@/lib/threads";
 import { whyItMatters } from "@/lib/whyItMatters";
 import ReadingProgress from "@/components/ReadingProgress";
-import { CoverageStrip } from "@/components/CoverageStrip";
 import { WideCoverage } from "@/components/WideCoverage";
+import { reachText } from "@/components/CoverageBits";
 const tagColor: Record<ConfidenceLevel, string> = {
   direct: "var(--direct)",
   likely: "var(--likely)",
@@ -122,6 +124,16 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
       "@id": `https://chanakyalens.com/story/${slug}`
     }
   };
+
+  const reach = storyReach(story);
+  const finding = coverageFinding(story);
+  const move = story.chanakyaAnalysis ? moveParts(story.chanakyaAnalysis) : null;
+  const jumps = [
+    ["summary", "Summary"],
+    ...(story.chanakyaAnalysis ? [["move", "Move"]] : []),
+    ...(story.impactNodes?.length ? [["impact", "Impact"]] : []),
+    ...(story.sources?.length ? [["sources", "Sources"]] : []),
+  ];
 
   return (
     <>
@@ -251,6 +263,14 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
         )}
         <h1 className="font-display font-bold text-[1.75rem] md:text-[2.6rem] leading-[1.15] md:leading-[1.08] mb-3 md:mb-4 md:max-w-[46rem]">{story.headline}</h1>
         <p className="text-[1.02rem] md:text-xl mb-5 md:mb-7 leading-snug md:leading-snug md:max-w-[46rem]" style={{ color: "var(--text-on-ink-dim)" }}>{story.dek}</p>
+        {reach && (
+          <CoverageSheet title={finding ? finding.text : reachText(reach)}>
+            <CoveragePanel story={story} />
+          </CoverageSheet>
+        )}
+        <nav aria-label="On this page" className="flex flex-wrap gap-x-5 gap-y-1 mb-5 text-[0.88rem] font-semibold" style={{ color: "var(--brand-soft)" }}>
+          {jumps.map(([id, name]) => <a key={id} href={`#${id}`} className="py-1.5 hover:underline">{name}</a>)}
+        </nav>
         <div className="flex items-center gap-3 mb-5 md:mb-6">
           <span className="font-mono text-[0.6875rem] uppercase tracking-wide" style={{ color: "var(--text-on-ink-dim)" }}>
             {readMinutes(story.body, story.chanakyaAnalysis)} min read
@@ -278,7 +298,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
           </section>
         )}
 
-        <div className="max-md:order-2 mb-6 md:mb-8 space-y-4 md:space-y-5 md:max-w-[42rem]">
+        <div id="summary" className="scroll-mt-32 max-md:order-2 mb-6 md:mb-8 space-y-4 md:space-y-5 md:max-w-[42rem]">
           <h2 className="sr-only">What happened</h2>
           {paragraphs(story.body ?? "").map((para, i) => (
             <p key={i} className="text-[1rem] md:text-[1.125rem] leading-[1.7] md:leading-[1.75]" style={{ color: "var(--text-body)" }}>{para}</p>
@@ -287,7 +307,8 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
 
         {story.chanakyaAnalysis && (
           <section
-            className="max-md:order-3 mt-2 mb-6 md:mb-9 p-4 md:p-6 rounded-sm border-2 md:max-w-[42rem]"
+            id="move"
+            className="scroll-mt-32 max-md:order-3 mt-2 mb-6 md:mb-9 p-4 md:p-6 rounded-sm border-2 md:max-w-[42rem]"
             style={{ borderColor: "var(--brand-soft)", background: "var(--surface-strong)" }}
           >
             <h2 className="font-display font-bold uppercase tracking-wide text-xl mb-1.5" style={{ color: "var(--brand-soft)" }}>
@@ -296,14 +317,25 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
             <div className="text-[0.78rem] mb-4" style={{ color: "var(--text-on-ink-dim)" }}>
               Whose move this was, what they&apos;re betting on, what could counter it.
             </div>
-            <p className="text-[0.95rem] md:text-[1.05rem] leading-relaxed md:leading-[1.7]" style={{ color: "var(--text-on-ink)" }}>
-              {story.chanakyaAnalysis}
-            </p>
+            {move ? (
+              <dl className="space-y-4">
+                {move.map((m) => (
+                  <div key={m.label}>
+                    <dt className="font-semibold text-[0.85rem] mb-1" style={{ color: "var(--brand-soft)" }}>{m.label}</dt>
+                    <dd className="text-[0.95rem] md:text-[1.05rem] leading-relaxed md:leading-[1.7]" style={{ color: "var(--text-on-ink)" }}>{m.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-[0.95rem] md:text-[1.05rem] leading-relaxed md:leading-[1.7]" style={{ color: "var(--text-on-ink)" }}>
+                {story.chanakyaAnalysis}
+              </p>
+            )}
           </section>
         )}
 
         {story.impactNodes && story.impactNodes.length > 0 && (
-          <section className="max-md:order-4 mt-2 md:mt-9">
+          <section id="impact" className="scroll-mt-32 max-md:order-4 mt-2 md:mt-9">
             <h2 className="font-display font-bold uppercase tracking-wide text-lg mb-1" style={{ color: "var(--brand-soft)" }}>
               How could this affect you
             </h2>
@@ -329,7 +361,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
         </div>
 
         {/* RIGHT SIDEBAR */}
-        <aside className="contents md:block md:space-y-6 md:self-start">
+        <aside className="contents md:block md:space-y-6">
 
         {story.hasVideo && (
           <div
@@ -347,51 +379,34 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
           </div>
         )}
 
-        {/* On a phone the article comes first; Off-Lens follows it instead of filling the first screen. */}
-        <div className="max-md:order-3">
-        <OffLensSection
-          sources={story.sources}
-          subjectCountries={story.subjectCountries}
-          offLens={story.offLens ?? undefined}
-          offLensCountries={story.offLensCountries}
-          gated
-        />
-        </div>
+        {/* On a phone the counts live in the strip under the headline, so only the written part shows here. */}
+        {(reach || story.offLens || story.sources?.length) && (
+          <section className={`max-md:order-3 max-md:mb-6 rounded-sm border p-4 md:p-5 md:sticky md:top-[89px] md:max-h-[calc(100vh-105px)] md:overflow-y-auto ${story.offLens ? "" : "max-md:hidden"}`} style={{ borderColor: "var(--border)", background: "var(--ink-card)" }}>
+            <h2 className="font-display font-bold uppercase tracking-wide text-xl mb-4" style={{ color: "var(--brand-soft)" }}>Off-Lens</h2>
+            <div className="hidden md:block"><CoveragePanel story={story} /></div>
+            {story.offLens && (
+              <div className="md:mt-5 md:border-t md:pt-4" style={{ borderColor: "var(--border)" }}>
+                <h3 className="font-mono text-[0.6875rem] uppercase tracking-widest mb-2" style={{ color: "var(--text-on-ink-dim)" }}>A note on the sources we wrote from</h3>
+                <p className="text-[0.9rem] leading-relaxed">{story.offLens}</p>
+              </div>
+            )}
+          </section>
+        )}
 
         </aside>
       </article>
-      {(() => {
-        const cov = storyCoverage(story);
-        if (!cov) return null;
-        const f = coverageFinding(story);
-        return <CoverageStrip parts={cov.parts} text={f ? f.short : coverageLabel(cov)} sources={story.sources?.length ?? 0} outlets={story.coverage?.outlets} />;
-      })()}
-
       {/* Full width below grid — Impact, Sources, Related */}
       <div className="mt-8 md:mt-10 space-y-8 md:space-y-0 mx-auto md:grid md:grid-cols-[minmax(0,1fr)_380px] md:gap-12 md:items-start">
         
 
         {story.sources && story.sources.length > 0 && (
-          <section id="sources" className="mt-9 md:mt-2 md:max-w-[42rem] scroll-mt-24">
+          <section id="sources" className="mt-9 md:mt-2 md:max-w-[42rem] scroll-mt-32">
             <h2 className="font-display font-bold uppercase tracking-wide text-lg mb-1" style={{ color: "var(--brand-soft)" }}>
               Sources
             </h2>
             <div className="text-[0.78rem] mb-5" style={{ color: "var(--text-on-ink-dim)" }}>
               Every claim here traces back to reporting you can read yourself.
             </div>
-            {(() => {
-              const cov = storyCoverage(story);
-              if (!cov) return null;
-              const finding = coverageFinding(story);
-              const mapped = story.sources.filter((x) => x.sourceCountry).length;
-              return (
-                <p className="text-[0.8rem] mb-3" style={{ color: "var(--text-on-ink-dim)" }}>
-                  <span className="font-mono uppercase tracking-wide text-[0.6875rem]">Where the reporting comes from</span>{" "}
-                  {coverageLabel(cov)}. {story.sources.length} sources{mapped < story.sources.length ? `, ${mapped} with a known country` : ""}.
-                  {finding && <> <strong style={{ color: "var(--accent-warm)" }}>{finding.text}.</strong></>}
-                </p>
-              );
-            })()}
             {(() => {
               const outlets = [...new Set(story.sources.map((x) => normDomain(x.domain)).filter(Boolean))].slice(0, 8);
               return outlets.length > 0 ? (
@@ -403,61 +418,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
                 </div>
               ) : null;
             })()}
-            {(() => {
-              const groups = groupSources(story.sources);
-              const row = (g: (typeof groups)[number], i: number) => (
-                <div key={i} className="rounded-sm border" style={{ borderColor: "var(--border)" }}>
-                  <a
-                    href={g.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between gap-3 p-3 hover:opacity-80"
-                  >
-                    <span className="text-[0.85rem] truncate" style={{ color: "var(--text-body)" }}>
-                      {g.title}
-                    </span>
-                    <span className="font-mono text-[0.6875rem] uppercase tracking-wide shrink-0" style={{ color: "var(--text-on-ink-dim)" }}>
-                      {g.label}
-                    </span>
-                  </a>
-                  {g.others.length > 0 && (
-                    <details className="px-3 pb-2.5">
-                      <summary className="cursor-pointer font-mono text-[0.6875rem] uppercase tracking-wide hover:opacity-80" style={{ color: "var(--brand-soft)" }}>
-                        Same story in {g.others.length} more {g.others.length === 1 ? "outlet" : "outlets"}
-                      </summary>
-                      <div className="flex flex-wrap gap-1.5 mt-2">
-                        {g.others.map((o, j) => (
-                          <a
-                            key={j}
-                            href={o.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-mono text-[0.6875rem] px-2 py-1 rounded border hover:opacity-80"
-                            style={{ borderColor: "var(--border)", color: "var(--text-on-ink-dim)" }}
-                          >
-                            {o.domain.replace("www.", "")}
-                          </a>
-                        ))}
-                      </div>
-                    </details>
-                  )}
-                </div>
-              );
-              const SHOWN = 6;
-              return (
-                <>
-                  <div className="space-y-2">{groups.slice(0, SHOWN).map(row)}</div>
-                  {groups.length > SHOWN && (
-                    <details className="mt-2 group">
-                      <summary className="cursor-pointer font-mono text-[0.6875rem] uppercase tracking-wide py-2 hover:opacity-80" style={{ color: "var(--brand-soft)" }}>
-                        Show {groups.length - SHOWN} more {groups.length - SHOWN === 1 ? "source" : "sources"}
-                      </summary>
-                      <div className="space-y-2 mt-1">{groups.slice(SHOWN).map((g, i) => row(g, i + SHOWN))}</div>
-                    </details>
-                  )}
-                </>
-              );
-            })()}
+            <SourceList sources={story.sources.map(({ url, title, domain, sourceCountry }) => ({ url, title, domain, sourceCountry }))} />
           </section>
         )}
 

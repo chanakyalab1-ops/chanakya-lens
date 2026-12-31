@@ -11,7 +11,8 @@ import LiveMarketTicker from "@/components/LiveMarketTicker";
 import { BLIND_SPOT_PICKS, blindSpots } from "@/lib/blindSpots";
 import { filterFreshRows } from "@/components/MarketTicker";
 import { getAllStories } from "@/lib/stories";
-import { pickTodaysSignal, recentWindow } from "@/lib/signal";
+import { recentWindow } from "@/lib/signal";
+import { pickFront } from "@/lib/frontPage";
 import { trendingTopics } from "@/lib/trending";
 import { SYSTEMS, weeklyCounts } from "@/lib/lens";
 import { getMarketRows } from "@/lib/marketData";
@@ -34,17 +35,15 @@ export default async function FeedPage() {
   const [stories, marketRows, posts] = await Promise.all([getAllStories(), getMarketRows(), listPosts({ status: "published" })]);
   const analysis = [...posts].sort((a, b) => new Date(b.publishedAt ?? 0).getTime() - new Date(a.publishedAt ?? 0).getTime()).slice(0, 3).map((p) => ({ slug: p.slug, title: p.title, authorName: p.authorName }));
   const move = biggestMove(filterFreshRows(marketRows), stories);
-  const signal = pickTodaysSignal(stories);
+  const front = pickFront(stories);
   const recent = recentWindow(stories);
   const trending = trendingTopics(stories);
   const lensWeek = weeklyCounts(SYSTEMS, stories);
   const blind = Object.fromEntries(BLIND_SPOT_PICKS.map((p) => [p.id, blindSpots(stories, p)]));
 
-  return (
+  // Everything that is not news sits under the front page, not above it.
+  const below = (
     <>
-      <NavDrawer />
-      <h1 className="sr-only">Chanakya Lens: geopolitics traced to what it means for you</h1>
-
       <FirstVisitStrip />
       <GetStartedCard />
       {process.env.MEMBERSHIP_PUBLIC !== "true" && <WaitlistStrip />}
@@ -63,9 +62,16 @@ export default async function FeedPage() {
           ) : null}
         </div>
       )}
+    </>
+  );
+
+  return (
+    <>
+      <NavDrawer />
+      <h1 className="sr-only">Chanakya Lens: geopolitics traced to what it means for you</h1>
 
       <Suspense fallback={null}>
-        <Feed stories={stories} signalSlugs={signal.map((s) => s.slug)} todayCount={recent.stories.length} windowLabel={recent.label} trending={trending} lensWeek={lensWeek} analysis={analysis} blindSpots={blind} toolsOpen={process.env.MEMBERSHIP_PUBLIC === "true"} />
+        <Feed stories={stories} front={front} below={below} todayCount={recent.stories.length} windowLabel={recent.label} trending={trending} lensWeek={lensWeek} analysis={analysis} blindSpots={blind} toolsOpen={process.env.MEMBERSHIP_PUBLIC === "true"} />
       </Suspense>
     </>
   );

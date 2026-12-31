@@ -77,6 +77,20 @@ function pattern(term: string): string {
 }
 const any = (terms: string[]) => new RegExp(terms.map(pattern).join("|"), "u");
 
+// Anything that could be the story: one of its names in the headline, or a name
+// and any other of its words in the description. Used only to rule out "none found".
+export function looseTerms(terms: Terms): (a: WideArticle) => boolean {
+  const rules = new Map(Object.entries(terms).map(([lang, e]) => [lang, { name: any(e.names), all: [...e.names, ...e.words].map((x) => any([x])) }]));
+  return (a) => {
+    const r = a.lang ? rules.get(a.lang) : undefined;
+    if (!r) return false;
+    const title = fold(a.title);
+    if (r.name.test(title)) return true;
+    const text = `${title} ${fold(a.summary)}`;
+    return r.name.test(text) && r.all.filter((x) => x.test(text)).length >= 2;
+  };
+}
+
 const PER_LANGUAGE = 30;
 
 type Hit = WideArticle & { match: number };

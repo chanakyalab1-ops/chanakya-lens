@@ -33,7 +33,7 @@ export default function BlindSpots({ data }: { data: Record<string, BlindSpot[]>
 
   return (
     <section aria-labelledby="blind-spots" className="mt-6 rounded-sm border p-4" style={{ borderColor: "var(--border)", background: "var(--surface-strong)" }}>
-      <h2 id="blind-spots" className="font-display font-bold text-lg" style={{ color: "var(--accent-warm)" }}>Off-Lens: not seen in your region this week</h2>
+      <h2 id="blind-spots" className="font-display font-bold text-lg" style={{ color: "var(--brand-soft)" }}>Off-Lens: not seen in your region this week</h2>
       <p className="text-[0.8rem] mt-1 mb-3" style={{ color: "var(--text-on-ink-dim)" }}>
         Pick where you read from. Several outlets reported these stories, but we found none from there. We do not track every outlet.
       </p>
@@ -59,7 +59,7 @@ export default function BlindSpots({ data }: { data: Record<string, BlindSpot[]>
             <li key={s.slug} className={i > 0 ? "border-t" : undefined} style={{ borderColor: "var(--border)" }}>
               <Link prefetch={false} href={`/story/${s.slug}`} className="block py-2.5 hover:opacity-80">
                 <span className="block font-display font-bold text-[0.98rem] leading-tight">{s.headline}</span>
-                <span className="block font-mono text-[0.6875rem] mt-1" style={{ color: "var(--accent-warm)" }}>
+                <span className="block font-mono text-[0.6875rem] mt-1" style={{ color: "var(--brand-soft)" }}>
                   None of the {s.known} outlets we found are from {current.label}
                 </span>
               </Link>
