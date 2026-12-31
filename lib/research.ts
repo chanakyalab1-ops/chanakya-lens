@@ -11,7 +11,7 @@ import { jaccard, tokenize } from "@/lib/clustering";
 const BOT = "chanakyalensbot";
 const USER_AGENT = "Mozilla/5.0 (compatible; ChanakyaLensBot/1.0; +https://chanakyalens.com)";
 // The notes go to an AI model, so an outlet that turns these away has said no to us too.
-const AI_AGENTS = ["claudebot", "claude-user", "claude-searchbot", "claude-web", "anthropic-ai"];
+const AI_AGENTS = ["claudebot", "claude-user", "claude-searchbot", "claude-web", "anthropic-ai", "google-extended"];
 const PAGE_TIMEOUT_MS = 7000;
 const MAX_BYTES = 2_000_000;
 const MIN_TEXT = 600; // shorter than this is a teaser or a paywall notice

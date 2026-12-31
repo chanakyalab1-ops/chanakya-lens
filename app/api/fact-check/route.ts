@@ -52,9 +52,10 @@ export async function POST(req: NextRequest) {
     const score = factScore(result);
     await supabase
       .from("story_drafts")
-      .update({ fact_check_status: "done", fact_check_flags: result, quality_score: score, workflow_status: "in_review" })
+      .update({ fact_check_status: result.error ? "failed" : "done", fact_check_flags: result, quality_score: score, workflow_status: "in_review" })
       .eq("slug", slug);
-    return NextResponse.json({ success: true, quality_score: score, claims: result.claims });
+    if (result.error) await sendAlert("fact-check", `Draft ${draft.slug}: ${result.error}`);
+    return NextResponse.json({ success: !result.error, quality_score: score, claims: result.claims });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     // It still has to reach the review queue, marked as failed, rather than

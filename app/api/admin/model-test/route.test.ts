@@ -25,11 +25,12 @@ describe("research-first test page", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
   it("researches first, caps the searches, and shows the cost", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "x");
+    vi.stubEnv("GEMINI_API_KEY2", "x");
     let sent: { model: string; tools: { max_uses: number }[]; messages: { content: string }[] } | null = null;
     vi.stubGlobal("fetch", async (u: string, o?: { body?: string }) => {
+      if (u.includes("generativelanguage.googleapis.com")) return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ claims: [{ claim: "The port reopened", status: "supported", source: "good.com", evidence: "Officials said the port had reopened after a two-day closure" }, { claim: "Ten ships left", status: "unsupported", source: null, evidence: null }] }) }] } }] });
       if (u.includes("api.anthropic.com")) {
         const body = JSON.parse(o!.body!);
-        if (body.system.startsWith("You check")) return Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ claims: [{ claim: "The port reopened", status: "supported", source: "good.com", evidence: "Officials said the port had reopened after a two-day closure" }, { claim: "Ten ships left", status: "unsupported", source: null, evidence: null }] }) }] });
         sent = body;
         const json = JSON.stringify(draft);
         // Thinking first, then an answer that citations split in two.

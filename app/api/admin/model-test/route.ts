@@ -101,6 +101,7 @@ function factLine(a: Attempt): string {
   if (a.factsError) return `<p class="bad">Fact check did not run: ${esc(a.factsError)}</p>`;
   if (!a.facts) return "";
   const f = a.facts;
+  if (f.error) return `<p class="bad">Fact check did not run: ${esc(f.error)}</p>`;
   const flagged = f.claims.filter((c) => c.status !== "supported").map((c) => `<li>${c.status === "contradicted" ? "Conflicts with a source" : "Not in the articles we read"}: ${esc(c.claim)}${c.evidence ? ` <small>${esc(c.evidence)}</small>` : ""}</li>`).join("");
   return `<p class="m">Fact check: matches sources ${factScore(f)}/100, ${f.claims.filter((c) => c.status === "supported").length} of ${f.claims.length} claims supported.${f.missingNumbers.length ? ` Numbers to check: ${esc(f.missingNumbers.join(", "))}.` : ""}${f.missingQuotes.length ? ` Quotations not found: ${esc(f.missingQuotes.join(" | "))}.` : ""}</p>${flagged ? `<ul>${flagged}</ul>` : ""}`;
 }

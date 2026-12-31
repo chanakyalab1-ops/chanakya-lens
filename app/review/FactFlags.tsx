@@ -8,7 +8,7 @@ function read(flags: unknown): FactCheck | null {
 
 export function isClean(flags: unknown): boolean {
   const f = read(flags);
-  return !!f && f.claims.every((c) => c.status === 'supported') && f.missingNumbers.length === 0 && f.missingQuotes.length === 0;
+  return !!f && f.claims.length > 0 && f.claims.every((c) => c.status === 'supported') && f.missingNumbers.length === 0 && f.missingQuotes.length === 0;
 }
 
 // Only what needs a person's eyes is open; supported claims stay folded away.
@@ -20,7 +20,8 @@ export function FactFlags({ flags }: { flags: unknown }) {
   const nothing = bad.length + f.missingNumbers.length + f.missingQuotes.length === 0;
   return (
     <div className="mt-2 text-[0.8rem] leading-snug space-y-1">
-      {nothing && <p className="text-[#6FA98A]">Every claim was found in the sources.</p>}
+      {f.claims.length === 0 && <p className="text-[#C9A94E]"><b>Claims not checked:</b> {f.error ?? 'no answer from the checker'}</p>}
+      {nothing && f.claims.length > 0 && <p className="text-[#6FA98A]">Every claim was found in the sources.</p>}
       {bad.map((c, i) => (
         <p key={i} style={{ color: c.status === 'contradicted' ? '#E58A6B' : '#C9A94E' }}>
           <b>{c.status === 'contradicted' ? 'Conflicts with a source' : 'Not in the articles we read'}:</b> {c.claim}

@@ -20,6 +20,13 @@ describe("FactFlags", () => {
     expect(isClean({ claims: [{ verified: false }], overall_score: 25 })).toBe(false);
     expect(isClean(null)).toBe(false);
   });
+  it("never calls an unchecked draft clean", () => {
+    const f = { ...flags([]), error: "Daily limit" };
+    expect(isClean(f)).toBe(false);
+    const html = renderToString(<FactFlags flags={f} />);
+    expect(html).toContain("Daily limit");
+    expect(html).not.toContain("Every claim was found");
+  });
   it("shows nothing for the old checks that never ran", () => expect(renderToString(<FactFlags flags={{ claims: [], overall_score: 25 }} />)).toBe(""));
 });
 
