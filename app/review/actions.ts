@@ -6,7 +6,7 @@ import { resetStoriesMemo } from '@/lib/stories';
 import { after } from 'next/server';
 import { supabaseServer } from '@/lib/supabase-server';
 import { slugify } from '@/lib/slug';
-import { draftSetup, generateStoryDraft } from '@/lib/anthropic-server';
+import { draftSetup, generateStoryDraft, type SearchQuote } from '@/lib/anthropic-server';
 import { researchStory } from '@/lib/research';
 import { loadPastStories } from '@/lib/pastStories';
 import { selectImageForStory } from '@/lib/imageSelection';
@@ -23,13 +23,13 @@ import { parseWatchingNext } from '@/lib/watchingNext';
 // story_drafts has no `id` column -- slug is its identifier everywhere else
 // in this codebase (publishDraft, rejectDraft, updateDraft all key off it),
 // so this does too.
-function triggerFactCheck(slug: string) {
+function triggerFactCheck(slug: string, quotes: SearchQuote[] = []) {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://chanakyalens.com';
   after(async () => {
     await fetch(`${baseUrl}/api/fact-check`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CRON_SECRET ?? ''}` },
-      body: JSON.stringify({ slug }),
+      body: JSON.stringify({ slug, quotes }),
     }).catch(() => {});
   });
 }
@@ -450,7 +450,7 @@ export async function generateDraft(candidateIds: string[]): Promise<ActionResul
       throw new Error(`Failed to update candidate status: ${candidateError.message}`);
     }
 
-    triggerFactCheck(slug);
+    triggerFactCheck(slug, generated.quotes);
 
     revalidatePath('/review');
     return { ok: true, data: { slug } };

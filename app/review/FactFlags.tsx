@@ -35,7 +35,7 @@ export function FactFlags({ flags }: { flags: unknown }) {
       <details className="text-[#8A93A6]">
         <summary className="cursor-pointer">{good.length} supported · read {f.read.length} full {f.read.length === 1 ? 'article' : 'articles'}</summary>
         <ul className="mt-1 space-y-1">
-          {good.map((c, i) => <li key={i}>{c.claim} <span className="opacity-70">{c.source ? `${c.source}: ` : ''}&ldquo;{c.evidence}&rdquo;</span></li>)}
+          {good.map((c, i) => <li key={i}>{c.claim} <span className="opacity-70">{c.searched ? 'web search, ' : ''}{c.source ? `${c.source}: ` : ''}&ldquo;{c.evidence}&rdquo;</span></li>)}
         </ul>
       </details>
     </div>

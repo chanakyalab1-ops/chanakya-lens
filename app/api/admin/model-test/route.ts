@@ -8,7 +8,7 @@ import { buildSystemPrompt, buildUserPrompt, tryParseJson, cleanParsedDraft, req
 import { researchStory, type Research } from "@/lib/research";
 import { loadPastStories } from "@/lib/pastStories";
 import { haikuCost } from "@/lib/draftCost";
-import { checkFacts, factScore, type FactCheck } from "@/lib/factCheck";
+import { checkFacts, factScore, quoteSources, type FactCheck } from "@/lib/factCheck";
 import { checkDraft, type DraftReport } from "@/lib/draftCheck";
 
 // Owner-only test: re-draft some recent stories another way, from the same source
@@ -72,11 +72,12 @@ async function haikuDraft(
   const secs = () => Math.round((Date.now() - t0) / 100) / 10;
   const research = await researchStory(arts, past);
   try {
-    const { draft, usage } = await requestDraft(arts, gdelt, setup, research, AbortSignal.timeout(120_000));
+    const { draft, usage, quotes } = await requestDraft(arts, gdelt, setup, research, AbortSignal.timeout(120_000));
     const done: Attempt = { draft, usage, research, secs: secs() };
     const sources = [
       ...research.notes.map((n) => ({ domain: n.domain, text: `${n.title}\n${n.text}` })),
       ...arts.filter((a) => a.summary && !research.notes.some((n) => n.domain === a.domain)).map((a) => ({ domain: a.domain, text: `${a.title}\n${a.summary}` })),
+      ...quoteSources(quotes),
     ];
     if (sources.length === 0) return { ...done, factsError: "no source text" };
     try {
