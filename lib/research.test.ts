@@ -99,8 +99,8 @@ describe("notes in the prompt", () => {
 
 describe("drafting setup", () => {
   const arts = [{ title: "T", domain: "x.com", sourceCountry: null, url: "https://x.com/1" }];
-  it("leaves the live pipeline as it is unless research mode is on", () => {
-    expect(draftSetup({})).toEqual(OLD_SETUP);
+  it("goes back to the old setup only when told to", () => {
+    expect(draftSetup({ DRAFT_MODE: "old" })).toEqual(OLD_SETUP);
     const r = draftRequest(arts, [], OLD_SETUP, null);
     expect(r.model).toBe("claude-haiku-4-5-20251001");
     expect(r.max_tokens).toBe(8000);
@@ -109,7 +109,7 @@ describe("drafting setup", () => {
     expect(r.system).toContain("search more only when they are thin or conflict");
   });
   it("caps searches in research mode, with safe limits", () => {
-    const setup = draftSetup({ DRAFT_MODE: "research", DRAFT_MAX_SEARCHES: "2" });
+    const setup = draftSetup({ DRAFT_MAX_SEARCHES: "2" });
     const r = draftRequest(arts, [], setup, null);
     expect(r.model).toBe("claude-haiku-5-5");
     expect(r.tools![0]).toMatchObject({ max_uses: 2 });

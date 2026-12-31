@@ -29,14 +29,14 @@ describe("submitGroups", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
   it("caps searches in the new setup and skips stories that have gone", async () => {
-    vi.stubEnv("DRAFT_MODE", "research");
     await submitGroups([["gone"], ["a"], ["b"]]);
     expect(sent!.requests.map((r) => r.custom_id)).toEqual(["group-0", "group-1"]);
     expect(sent!.requests[0].params.model).toBe("claude-haiku-5-5");
     expect(sent!.requests[0].params.tools![0].max_uses).toBe(3);
     expect(saved.at(-1)!.candidate_groups).toEqual([["a"], ["b"]]);
   });
-  it("keeps the old model while the new setup is off", async () => {
+  it("goes back to the old model when told to", async () => {
+    vi.stubEnv("DRAFT_MODE", "old");
     await submitGroups([["a"]]);
     expect(sent!.requests[0].params.model).toBe("claude-haiku-4-5-20251001");
     expect(sent!.requests[0].params.tools![0].max_uses).toBeUndefined();

@@ -33,8 +33,8 @@ const CATEGORIES = [
 type SourceArticle = { title: string; domain: string; sourceCountry: string | null; url: string; summary?: string | null };
 
 // Research first: the site reads what it can for free (lib/research.ts), then
-// the model gets a small, enforced number of paid searches. Off unless
-// DRAFT_MODE=research, so switching it on or back is a Vercel setting.
+// Haiku 5.5 gets a small, enforced number of paid searches. This is the
+// default; DRAFT_MODE=old in Vercel goes back to Haiku 4.5 and open searching.
 export type DraftSetup = { model: string; maxSearches: number | null };
 
 export const OLD_SETUP: DraftSetup = { model: "claude-haiku-4-5-20251001", maxSearches: null };
@@ -44,7 +44,7 @@ export function researchSetup(maxSearches = 3): DraftSetup {
 }
 
 export function draftSetup(env: Record<string, string | undefined> = process.env): DraftSetup {
-  return env.DRAFT_MODE === "research" ? researchSetup(Number(env.DRAFT_MAX_SEARCHES ?? 3)) : OLD_SETUP;
+  return env.DRAFT_MODE === "old" ? OLD_SETUP : researchSetup(Number(env.DRAFT_MAX_SEARCHES ?? 3));
 }
 
 const OPEN_RESEARCH = `You have a web_search tool. You are given source article titles, domains, URLs and, where the outlet's feed provided one, a short feed summary, but NOT the full article text. The feed summaries are a starting point, not enough on their own: use web_search to confirm the facts and fill what they leave out. A search or two is usually enough when the summaries already agree on the basics; search more only when they are thin or conflict. Do not draft from the headline alone. Ground every factual claim in what you actually find through search, not what seems plausible.`;
