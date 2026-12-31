@@ -6,6 +6,8 @@ import { fetchRelatedArticles } from '@/lib/thenewsapi';
 import { describePlan, getBacklog, planGeneration, readBufferSettings } from '@/lib/pipelineBuffer';
 import { draftSetup, submitBatchGeneration } from '@/lib/anthropic-server';
 import { researchMany } from '@/lib/research';
+import { keepSameStory } from '@/lib/sameStory';
+import { sendAlert } from '@/lib/alerts';
 import { loadPastStories } from '@/lib/pastStories';
 import { TRUSTED_DOMAINS } from '@/lib/trustedDomains';
 import { findSimilarStory, type KnownStory, type SimilarStory } from './duplicates';
@@ -312,6 +314,14 @@ export async function submitGroups(candidateGroups: string[][], options: { enric
   if (groups.length === 0) return { batchId: null, groupCount: 0, skipped: 'Those articles are no longer pending.' };
 
   if (options.enrich) groups = await enrichThinGroups(supabase, groups, rows);
+
+  // Articles about another event go back to the pool, for a story of their own.
+  const checks = await Promise.all(
+    groups.map((g) => keepSameStory(g.flatMap((id) => rows.get(id) ?? []), AbortSignal.timeout(12_000))),
+  );
+  groups = checks.map((c) => c.kept.map((r) => r.id));
+  const unchecked = checks.find((c) => c.error);
+  if (unchecked) await sendAlert('story-check', `Some story groups were not checked before writing: ${unchecked.error}`);
 
   const setup = draftSetup();
   const batchRequests = groups.map((candidateIds, i) => ({
