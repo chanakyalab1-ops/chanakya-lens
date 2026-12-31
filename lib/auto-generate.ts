@@ -121,7 +121,7 @@ async function loadCandidates(supabase: ReturnType<typeof supabaseServer>): Prom
       .order('id')
       .range(n * 1000, n * 1000 + 999);
   const all: CandidateRow[] = [];
-  for (const { data, error } of await Promise.all([page(0), page(1), page(2)])) {
+  for (const { data, error } of await Promise.all([0, 1, 2, 3, 4, 5, 6].map(page))) {
     if (error) throw new Error(`Failed to load candidates: ${error.message}`);
     all.push(...((data ?? []) as CandidateRow[]));
   }

@@ -20,8 +20,11 @@ vi.mock("@/lib/supabase-server", () => ({
 import { GET } from "./route";
 
 const run = async () => (await GET(new NextRequest("http://x", { headers: { authorization: "Bearer c" } }))).json();
-const answer = (different: number[]) => vi.fn(async () => Response.json({ content: [{ type: "text", text: JSON.stringify({ different }) }] }));
-type Cov = { outlets: number; items: { domain: string }[]; verdicts: Record<string, number> };
+const words = { de: { names: ["Leverkusen"], words: ["Einsturz"] } };
+// Answers both questions the route asks: words in other languages, and "same story?".
+const answer = (different: number[]) =>
+  vi.fn(async (_: string, init: { body: string }) => Response.json({ content: [{ type: "text", text: JSON.stringify(JSON.parse(init.body).system.includes("other languages") ? words : { different }) }] }));
+type Cov = { outlets: number; items: { domain: string }[]; verdicts: Record<string, number>; terms?: unknown };
 
 describe("wide coverage", () => {
   beforeEach(() => {
@@ -41,6 +44,17 @@ describe("wide coverage", () => {
     expect(cov.outlets).toBe(3);
     h.rows[0].coverage = cov;
     expect(await run()).toMatchObject({ judged: 0, updated: 0 });
+    expect(f).toHaveBeenCalledTimes(2); // one for the words, one for the check
+    expect(h.saved).toHaveLength(1);
+  });
+  it("asks for the words once, even for a story nobody else ran", async () => {
+    const f = answer([]);
+    vi.stubGlobal("fetch", f);
+    h.found = [];
+    await run();
+    expect(h.saved[0].coverage).toMatchObject({ outlets: 0, items: [], terms: words });
+    h.rows[0].coverage = h.saved[0].coverage;
+    await run();
     expect(f).toHaveBeenCalledTimes(1);
     expect(h.saved).toHaveLength(1);
   });

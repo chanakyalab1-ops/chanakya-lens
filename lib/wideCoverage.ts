@@ -2,6 +2,7 @@
 // files of what news sites worldwide published, about 5,000 English articles an
 // hour. (GDELT's search service is separate, rate limited, and often down.)
 import { gunzipSync } from "node:zlib";
+import { ForeignMatcher, isForeign, type Terms } from "./foreignTerms";
 import { stripTokens, type Vec } from "./storyClusters";
 
 const FILES = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv3/gal";
@@ -13,8 +14,8 @@ const MINUTES = [1, 2, 16, 17, 31, 32, 46, 47];
 const MIN_MATCH = 0.42;
 const MIN_TITLE_WORDS = 2;
 
-export type WideArticle = { title: string; url: string; domain: string; summary: string };
-export type Target = { id: string; articles: { title: string; summary?: string | null }[] };
+export type WideArticle = { title: string; url: string; domain: string; summary: string; at?: string; lang?: string };
+export type Target = { id: string; articles: { title: string; summary?: string | null }[]; terms?: Terms };
 export type Found = WideArticle & { match: number };
 
 export function fileUrls(hours: number, now = Date.now()): string[] {
@@ -31,17 +32,19 @@ export function fileUrls(hours: number, now = Date.now()): string[] {
   return out;
 }
 
-export function parseArticleList(gz: Uint8Array): WideArticle[] {
+// English articles, and with `foreign` those in the languages we search too.
+export function parseArticleList(gz: Uint8Array, foreign = false): WideArticle[] {
   const out: WideArticle[] = [];
   for (const line of gunzipSync(gz).toString("utf8").split("\n")) {
-    // Cheap test first: most lines are in other languages.
-    if (!line.includes('"lang": "en"')) continue;
+    // Cheap test first: most lines are in languages we skip.
+    const lang = line.match(/"lang": "([\w-]+)"/)?.[1];
+    if (lang !== "en" && !(foreign && isForeign(lang))) continue;
     try {
-      const x = JSON.parse(line) as { title?: string; url?: string; domain?: string; desc?: string };
+      const x = JSON.parse(line) as { title?: string; url?: string; domain?: string; desc?: string; date?: string };
       if (!x.title || !x.url || !x.domain || !/^https?:\/\//.test(x.url)) continue;
       // One company's network of hundreds of made-up city papers, all the same copy.
       if (/\/news\/2\d{8}\//.test(x.url)) continue;
-      out.push({ title: x.title, url: x.url, domain: x.domain.replace(/^www\./, "").toLowerCase(), summary: (x.desc ?? "").slice(0, 300) });
+      out.push({ title: x.title, url: x.url, domain: x.domain.replace(/^www\./, "").toLowerCase(), summary: (x.desc ?? "").slice(0, 300), ...(x.date ? { at: x.date } : {}), ...(lang === "en" ? {} : { lang }) });
     } catch {
       // a cut-off line; skip it
     }
@@ -124,28 +127,50 @@ async function getFile(url: string, signal: AbortSignal): Promise<Uint8Array | n
   }
 }
 
+// Every English article of the last hours, for work that needs them all at once.
+export async function loadArticles(hours: number, signal: AbortSignal): Promise<WideArticle[]> {
+  const urls = fileUrls(hours);
+  const out: WideArticle[] = [];
+  for (let i = 0; i < urls.length && !signal.aborted; i += 12) {
+    for (const b of await Promise.all(urls.slice(i, i + 12).map((u) => getFile(u, signal)))) {
+      try {
+        if (b) out.push(...parseArticleList(b));
+      } catch {
+        // a damaged file; the others still count
+      }
+    }
+  }
+  return out;
+}
+
 export async function findCoverage(targets: Target[], hours: number, signal: AbortSignal): Promise<{ found: Map<string, Found[]>; files: number; articles: number }> {
   const urls = fileUrls(hours);
   let matcher: CoverageMatcher | null = null;
+  const foreign = new ForeignMatcher(targets);
   let files = 0;
   let articles = 0;
   for (let i = 0; i < urls.length && !signal.aborted; i += 12) {
     const batch = (await Promise.all(urls.slice(i, i + 12).map((u) => getFile(u, signal)))).filter((b): b is Uint8Array => !!b);
     const lists = batch.map((b) => {
       try {
-        return parseArticleList(b);
+        return parseArticleList(b, true);
       } catch {
         return [];
       }
     });
-    matcher ??= lists.some((l) => l.length) ? new CoverageMatcher(targets, lists.flat()) : null;
+    matcher ??= lists.some((l) => l.length) ? new CoverageMatcher(targets, lists.flat().filter((a) => !a.lang)) : null;
     for (const l of lists) {
       files++;
       articles += l.length;
-      matcher?.add(l);
+      matcher?.add(l.filter((a) => !a.lang));
+      foreign.add(l.filter((a) => a.lang));
     }
   }
-  return { found: matcher?.results() ?? new Map(), files, articles };
+  // English first: those are the ones most readers can open and read.
+  const english = matcher?.results() ?? new Map<string, Found[]>();
+  const others = foreign.results();
+  const found = new Map(targets.map((t) => [t.id, [...(english.get(t.id) ?? []), ...(others.get(t.id) ?? [])]]));
+  return { found, files, articles };
 }
 
 export function parseCountries(txt: string): Map<string, string> {
