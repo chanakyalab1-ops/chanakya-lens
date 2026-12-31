@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { sendAlert } from "@/lib/alerts";
 import { researchStory } from "@/lib/research";
-import { checkFacts, factScore, type SourceText } from "@/lib/factCheck";
+import { checkFacts, factScore, quoteSources, type SourceText } from "@/lib/factCheck";
 
 export const maxDuration = 300;
 
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const { slug } = await req.json();
+  const { slug, quotes } = await req.json();
   if (!slug) return NextResponse.json({ error: "slug required" }, { status: 400 });
 
   // story_drafts has no `id` column: slug is its identifier everywhere.
@@ -38,6 +38,8 @@ export async function POST(req: NextRequest) {
       ...research.notes.map((n) => ({ domain: n.domain, text: `${n.title}\n${n.text}` })),
       // Outlets we may not read still count through their headline and feed summary.
       ...cands.filter((c) => !read.includes(c.domain) && c.summary).map((c) => ({ domain: c.domain, text: `${c.title ?? ""}\n${c.summary}` })),
+      // What the writer found in its own searches.
+      ...quoteSources(quotes),
     ];
 
     if (sources.length === 0) {

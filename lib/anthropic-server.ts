@@ -235,6 +235,34 @@ export function cleanParsedDraft(parsed: GeneratedDraft): GeneratedDraft {
   return parsed;
 }
 
+// What the writer's own web searches returned, as plain text: the passages it
+// cited, word for word, and the titles of the pages found. The fact check needs
+// them, or it would call everything learned from a search unsupported.
+export type SearchQuote = { url: string; title: string; text: string };
+const MAX_QUOTES = 60;
+
+type Block = {
+  type: string;
+  citations?: { type?: string; url?: string; title?: string | null; cited_text?: string }[] | null;
+  content?: unknown;
+};
+
+export function searchQuotes(content: Block[]): SearchQuote[] {
+  const cited: SearchQuote[] = [];
+  const titles: SearchQuote[] = [];
+  for (const b of content ?? []) {
+    for (const c of b.citations ?? []) {
+      if (c.type === "web_search_result_location" && c.url && c.cited_text) cited.push({ url: c.url, title: c.title ?? "", text: c.cited_text });
+    }
+    // On an error `content` is an object, not a list.
+    if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
+      for (const r of b.content as { url?: string; title?: string }[]) if (r.url && r.title) titles.push({ url: r.url, title: r.title, text: "" });
+    }
+  }
+  const seen = new Set<string>();
+  return [...cited, ...titles].filter((q) => !seen.has(q.url + q.text) && seen.add(q.url + q.text)).slice(0, MAX_QUOTES);
+}
+
 function extractDraftFromTextBlocks(content: { type: string; text?: string }[]): GeneratedDraft {
   const textBlocks = (content ?? []).filter((b) => b.type === "text");
   const textBlock = textBlocks[textBlocks.length - 1];
@@ -283,10 +311,10 @@ export type DraftUsage = { inputTokens: number; cacheWriteTokens: number; cacheR
 export async function generateStoryDraft(input: {
   articles: SourceArticle[];
   research?: Research | null;
-}): Promise<GeneratedDraft & { offLensCountries: Record<string, number> }> {
+}): Promise<GeneratedDraft & { offLensCountries: Record<string, number>; quotes: SearchQuote[] }> {
   const gdeltArticles = await fetchGdeltCoverage(input.articles[0]?.title ?? "");
-  const { draft } = await requestDraft(input.articles, gdeltArticles, draftSetup(), input.research ?? null);
-  return { ...draft, offLensCountries: countByCountry(gdeltArticles) };
+  const { draft, quotes } = await requestDraft(input.articles, gdeltArticles, draftSetup(), input.research ?? null);
+  return { ...draft, offLensCountries: countByCountry(gdeltArticles), quotes };
 }
 
 export async function requestDraft(
@@ -295,7 +323,7 @@ export async function requestDraft(
   setup: DraftSetup,
   research: Research | null,
   signal?: AbortSignal,
-): Promise<{ draft: GeneratedDraft; usage: DraftUsage }> {
+): Promise<{ draft: GeneratedDraft; usage: DraftUsage; quotes: SearchQuote[] }> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     throw new Error("Missing ANTHROPIC_API_KEY env var.");
@@ -322,6 +350,7 @@ export async function requestDraft(
   const u = data.usage ?? {};
   return {
     draft: extractDraftFromTextBlocks(data.content ?? []),
+    quotes: searchQuotes(data.content ?? []),
     usage: {
       inputTokens: u.input_tokens ?? 0,
       cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
@@ -404,6 +433,7 @@ export type BatchResultEntry = {
   customId: string;
   draft: GeneratedDraft | null;
   error: string | null;
+  quotes?: SearchQuote[];
   // Set only for an unparseable-but-present model response, so the caller
   // can record it distinctly from a content refusal or transport error and
   // never auto-retry it (a prompt that truncates once will truncate the
@@ -447,7 +477,7 @@ export async function getBatchResults(batchId: string): Promise<BatchResultEntry
 
     try {
       const draft = extractDraftFromTextBlocks(entry.result.message.content ?? []);
-      return { customId, draft, error: null };
+      return { customId, draft, error: null, quotes: searchQuotes(entry.result.message.content ?? []) };
     } catch (err) {
       if (err instanceof DraftParseError) {
         return { customId, draft: null, error: err.message, failureReason: err.reason };

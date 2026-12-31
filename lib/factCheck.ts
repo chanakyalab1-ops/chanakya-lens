@@ -2,12 +2,14 @@
 // looks for every number and quotation in the source text (free), then a small
 // model labels each claim and must point at the sentence that supports it.
 // It shows whether the draft matches its sources, not whether the sources are right.
-import type { GeneratedDraft } from "./anthropic-server";
+import type { GeneratedDraft, SearchQuote } from "./anthropic-server";
 import { geminiKey } from "./geminiKey";
+import { articleHost } from "./outletCountries";
 
-export type SourceText = { domain: string; text: string };
+// `searched`: found by the writer's own web search, not one of our articles.
+export type SourceText = { domain: string; text: string; searched?: boolean };
 export type ClaimStatus = "supported" | "unsupported" | "contradicted";
-export type CheckedClaim = { claim: string; status: ClaimStatus; source: string | null; evidence: string | null };
+export type CheckedClaim = { claim: string; status: ClaimStatus; source: string | null; evidence: string | null; searched?: boolean };
 export type FactCheck = {
   version: 2;
   read: string[]; // outlets whose article text was read in full
@@ -63,6 +65,19 @@ function evidenceFound(evidence: string, hay: string): boolean {
   return hits / total >= 0.7;
 }
 
+// Search passages as sources, one per outlet. Anything malformed is ignored.
+export function quoteSources(quotes: unknown): SourceText[] {
+  const by = new Map<string, Set<string>>();
+  for (const q of Array.isArray(quotes) ? (quotes as Partial<SearchQuote>[]) : []) {
+    const domain = articleHost(typeof q?.url === "string" ? q.url : "");
+    if (!domain) continue;
+    const lines = by.get(domain) ?? new Set<string>();
+    for (const t of [q.title, q.text]) if (typeof t === "string" && t.trim()) lines.add(t.trim().slice(0, 600));
+    if (lines.size) by.set(domain, lines);
+  }
+  return [...by].slice(0, 30).map(([domain, lines]) => ({ domain, text: [...lines].join("\n"), searched: true }));
+}
+
 export function parseAudit(raw: string, sources: SourceText[]): CheckedClaim[] {
   const from = raw.indexOf("{");
   const to = raw.lastIndexOf("}");
@@ -70,6 +85,7 @@ export function parseAudit(raw: string, sources: SourceText[]): CheckedClaim[] {
   const data = JSON.parse(raw.slice(from, to + 1)) as { claims?: unknown };
   if (!Array.isArray(data.claims)) throw new Error("The checker gave no list of claims.");
   const hay = norm(sources.map((s) => s.text).join(" \n "));
+  const readHay = norm(sources.filter((s) => !s.searched).map((s) => s.text).join(" \n "));
   const domains = new Set(sources.map((s) => s.domain));
   const out: CheckedClaim[] = [];
   for (const c of data.claims as Record<string, unknown>[]) {
@@ -82,6 +98,7 @@ export function parseAudit(raw: string, sources: SourceText[]): CheckedClaim[] {
       status: proven ? said : "unsupported",
       source: proven && typeof c.source === "string" && domains.has(c.source) ? c.source : null,
       evidence: proven ? evidence : null,
+      ...(proven && !evidenceFound(evidence, readHay) ? { searched: true } : {}),
     });
   }
   if (out.length === 0) throw new Error("The checker listed no claims.");
@@ -103,6 +120,7 @@ const SYSTEM = `You check a news draft against its source articles. You do not r
 List every concrete factual claim in the draft (events, numbers, names, dates, who said what), at most 14, most important first. For each one give:
 - status "supported": a source article states it. A claim the draft attributes to someone is supported only if a source reports that person or body saying it.
 - status "contradicted": a source states something that conflicts with it.
+  It is NOT a conflict when both say the same thing in another form: a date with or without its weekday, a rounded number, another spelling, or more or less detail.
 - status "unsupported": no source states it, even if you believe it is true. A forecast or allegation that the draft presents as fact is unsupported.
 - evidence: for supported and contradicted, the exact words copied from the source article, 6 to 25 words. Otherwise null.
 - source: the outlet of that article, exactly as written in its tag. Otherwise null.

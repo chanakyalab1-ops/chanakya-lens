@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { getBatchStatus, getBatchResults } from "@/lib/anthropic-server";
+import { getBatchStatus, getBatchResults, type SearchQuote } from "@/lib/anthropic-server";
 import { slugify } from "@/lib/slug";
 import { sendAlert } from "@/lib/alerts";
 
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
   let draftsCreated = 0;
   let draftsFailed = 0;
   const errors: string[] = [];
-  const draftSlugsToFactCheck: string[] = [];
+  const draftSlugsToFactCheck: { slug: string; quotes: SearchQuote[] }[] = [];
 
   for (const batch of pendingBatches) {
     try {
@@ -136,7 +136,7 @@ export async function GET(req: NextRequest) {
         draftsCreated++;
         // story_drafts has no `id` column -- slug is its identifier
         // everywhere in this codebase, so /api/fact-check takes a slug too.
-        draftSlugsToFactCheck.push(slug);
+        draftSlugsToFactCheck.push({ slug, quotes: result.quotes ?? [] });
       }
 
       // Anthropic's batch response can omit a customId entirely (not even a
@@ -187,11 +187,11 @@ export async function GET(req: NextRequest) {
     // after() keeps the runtime alive until these requests actually complete.
     after(async () => {
       await Promise.allSettled(
-        draftSlugsToFactCheck.map((slug) =>
+        draftSlugsToFactCheck.map((check) =>
           fetch(`${baseUrl}/api/fact-check`, {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.CRON_SECRET ?? ""}` },
-            body: JSON.stringify({ slug }),
+            body: JSON.stringify(check),
           })
         )
       );

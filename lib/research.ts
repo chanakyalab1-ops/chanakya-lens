@@ -248,12 +248,17 @@ export async function researchStory(
 ): Promise<Research> {
   const robots: RobotsCache = options.robots ?? new Map();
   const signal = options.signal ?? AbortSignal.timeout(20_000);
-  const read = await Promise.all(articles.slice(0, 8).map(async (a) => ({ a, r: await readArticle(a, robots, signal, options.maxText ?? MAX_TEXT) })));
   const notes: ResearchNote[] = [];
   const skipped: Research["skipped"] = [];
-  for (const { a, r } of read) {
-    if ("reason" in r) skipped.push({ domain: a.domain, reason: r.reason });
-    else if (notes.length < (options.maxArticles ?? MAX_FULL_ARTICLES)) notes.push({ domain: a.domain, title: a.title, text: r.text });
+  const enough = options.maxArticles ?? MAX_FULL_ARTICLES;
+  // Many big outlets turn AI tools away, so keep going down the list until
+  // enough articles have been read.
+  for (let i = 0; i < articles.length && notes.length < enough && !signal.aborted; i += 8) {
+    const read = await Promise.all(articles.slice(i, i + 8).map(async (a) => ({ a, r: await readArticle(a, robots, signal, options.maxText ?? MAX_TEXT) })));
+    for (const { a, r } of read) {
+      if ("reason" in r) skipped.push({ domain: a.domain, reason: r.reason });
+      else if (notes.length < enough) notes.push({ domain: a.domain, title: a.title, text: r.text });
+    }
   }
   return { notes, past: findPastCoverage(articles, pastStories), skipped };
 }

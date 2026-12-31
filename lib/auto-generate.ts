@@ -337,7 +337,7 @@ export async function submitGroups(candidateGroups: string[][], options: { enric
   // Research mode: read the sources for free first, so the model needs few paid
   // searches. The time limit keeps the whole run inside the 60-second function.
   const research =
-    setup.maxSearches === null ? [] : await researchMany(batchRequests.map((r) => r.articles), await loadPastStories(supabase), 20_000);
+    setup.maxSearches === null ? [] : await researchMany(groups.map((g) => g.flatMap((id) => rows.get(id) ?? []).map((c) => ({ title: c.title ?? '', domain: c.domain, url: c.url }))), await loadPastStories(supabase), 20_000);
 
   const anthropicBatchId = await submitBatchGeneration(batchRequests.map((r, i) => ({ ...r, research: research[i] ?? null })));
 
