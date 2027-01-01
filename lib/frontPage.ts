@@ -3,6 +3,11 @@ import { coverageFinding, storyReach } from "./coverageBar";
 import { jaccard, tokenize } from "./clustering";
 import { pickTodaysSignal, recentWindow } from "./signal";
 
+// Screenshots, logos and charts are nearly always PNG or SVG files; news photos
+// nearly never are. One publisher's picture was a screenshot of an error page,
+// and it filled the top of the home page.
+export const looksLikePhoto = (url: string | undefined) => !!url && !/\.(png|svg|gif)(?=$|[?#&/])/i.test(url);
+
 export type FrontPage = { lead: string | null; signal: string[]; gapSlot: string | null; gaps: string[]; more: string[]; reports: number };
 
 const DAY = 864e5;
@@ -28,7 +33,7 @@ export function pickFront(stories: Story[], now = Date.now()): FrontPage {
   const week = stories.filter((s) => isGap(s) && now - new Date(s.publishedAt).getTime() < 7 * DAY);
   const spare = week.length - 3;
   const saved = new Set(spare > 0 ? [] : week.map((s) => s.slug));
-  const lead = (spare > 0 ? strongest(pool.filter((s) => isGap(s) && s.imageUrl))[0] : undefined) ?? pool.find((s) => s.imageUrl && !saved.has(s.slug)) ?? pool[0] ?? stories[0] ?? null;
+  const lead = (spare > 0 ? strongest(pool.filter((s) => isGap(s) && looksLikePhoto(s.imageUrl)))[0] : undefined) ?? pool.find((s) => looksLikePhoto(s.imageUrl) && !saved.has(s.slug)) ?? pool.find((s) => s.imageUrl) ?? pool[0] ?? stories[0] ?? null;
   const used: Story[] = lead ? [lead] : [];
   const free = (s: Story) => !used.some((u) => u.slug === s.slug);
   const fresh = (s: Story) => free(s) && !used.some((u) => similar(u, s));

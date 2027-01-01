@@ -26,6 +26,15 @@ describe("pickFront", () => {
     expect(f.gapSlot).toBeNull();
     expect(f.signal).toHaveLength(5);
   });
+  it("does not lead with a screenshot or logo when another story has a photo", () => {
+    const png = { imageUrl: "https://x/shot.png?w=900" };
+    const normal = pickFront(words.map((_, i) => make(i)), NOW).lead;
+    const i = Number(normal!.slice(1));
+    const f = pickFront(words.map((_, j) => make(j, j === i ? png : {})), NOW);
+    expect(f.lead).not.toBe(normal);
+    expect(f.signal).toContain(normal);
+    expect(pickFront(words.map((_, j) => make(j, png)), NOW).lead).not.toBeNull();
+  });
   it("works with no coverage gaps, and with nothing at all", () => {
     const f = pickFront(words.map((_, i) => make(i)), NOW);
     expect(f).toMatchObject({ gapSlot: null, gaps: [] });
